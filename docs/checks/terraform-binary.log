@@ -1,0 +1,23 @@
+# Terraform binary provenance
+#
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64)
+# Source: https://releases.hashicorp.com/terraform/1.9.8/
+# The archive and the checksum file were downloaded into a tools directory
+# OUTSIDE the repository (delivery work dir, never committed):
+#   terraform_1.9.8_windows_amd64.zip
+#   terraform_1.9.8_SHA256SUMS
+#
+#   $ grep windows_amd64 terraform_1.9.8_SHA256SUMS
+#   2667de56106bc6707968286357e29c20f8dbbb2f429ef57099b04994f82d9684  terraform_1.9.8_windows_amd64.zip
+#
+#   $ sha256sum terraform_1.9.8_windows_amd64.zip
+#   2667de56106bc6707968286357e29c20f8dbbb2f429ef57099b04994f82d9684 *terraform_1.9.8_windows_amd64.zip
+#
+# expected == actual, so the archive is the published release. It was unzipped and
+# that binary produced every log in this directory:
+#
+#   $ ./terraform.exe version
+#   Terraform v1.9.8
+#   on windows_amd64
+#
+# No terraform was installed system-wide on the delivery machine.

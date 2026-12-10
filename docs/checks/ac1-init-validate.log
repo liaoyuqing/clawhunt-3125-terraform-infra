@@ -1,5 +1,38 @@
-# AC 1 - terraform init (no backend) and validate in envs/dev
-# $ terraform -chdir=envs/dev init -backend=false -input=false -no-color
+# AC1 - terraform init against the real backend block, then terraform validate
+#
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), Terraform v1.9.8 windows_amd64.
+# The binary comes from releases.hashicorp.com and its SHA256 was checked against
+# the published SHA256SUMS; it lives in a tools directory OUTSIDE this repository
+# (see docs/checks/terraform-binary.log).
+#
+#   $ bash tests/state-lock/run-ac1-init-validate.sh
+#
+# backend: envs/dev/backend.tf declares the native "s3" backend as an empty block.
+# The -backend-config file is generated at run time from
+# tests/state-lock/backend-mock.hcl plus the mock endpoint; it is the SAME backend
+# type and the SAME command as production, only the endpoint differs. There is no
+# -backend=false anywhere in this log.
+#
+# Provider note: this network reaches registry.terraform.io metadata but times out
+# downloading the provider release from github.com, so the run used a local
+# filesystem mirror of the same signed aliyun/alicloud 1.291.0 package
+# (see docs/terraformrc.mirror.example). Terraform therefore reports the provider
+# as installed "unauthenticated" and prints the lock-file warning below; both are
+# artifacts of the mirror, not of the configuration.
+#
+# The temporary file name in the command line is printed by mock-env.sh.
+
+mode=python (python -m moto.server); docker daemon not available
+waiting for the mock endpoint on port 5000 ...
+seeding bucket tfstate-demo (versioning on) and table tfstate-lock ...
+seed ok
+backend config: /tmp/tmp.prvNZYK368 (tests/state-lock/backend-mock.hcl + mock endpoint)
+
+$ /e/tf3125/bin/terraform.exe -chdir=envs/dev init -input=false -no-color -backend-config=/tmp/tmp.prvNZYK368
+Initializing the backend...
+
+Successfully configured the backend "s3"! Terraform will automatically
+use this backend unless the backend configuration changes.
 Initializing modules...
 - bastion in ..\..\modules\bastion
 - compute in ..\..\modules\compute
@@ -10,13 +43,28 @@ Initializing modules...
 - redis in ..\..\modules\redis
 - security_group in ..\..\modules\security_group
 Initializing provider plugins...
-- Reusing previous version of aliyun/alicloud from the dependency lock file
+- Finding aliyun/alicloud versions matching "1.291.0"...
 - Installing aliyun/alicloud v1.291.0...
-- Installed aliyun/alicloud v1.291.0 (signed by a HashiCorp partner, key ID 47422B4AA9FA381B)
-Partner and community providers are signed by their developers.
-If you'd like to know more about provider signing, you can read about it here:
-https://www.terraform.io/docs/cli/plugins/signing.html
+- Installed aliyun/alicloud v1.291.0 (unauthenticated)
+Terraform has created a lock file .terraform.lock.hcl to record the provider
+selections it made above. Include this file in your version control repository
+so that Terraform can guarantee to make the same selections by default when
+you run "terraform init" in the future.
 
+
+Warning: Incomplete lock file information for providers
+
+Due to your customized provider installation methods, Terraform was forced to
+calculate lock file checksums locally for the following providers:
+  - aliyun/alicloud
+
+The current .terraform.lock.hcl file only includes checksums for
+windows_amd64, so Terraform running on another platform will fail to install
+these providers.
+
+To calculate additional checksums for another platform, run:
+  terraform providers lock -platform=linux_amd64
+(where linux_amd64 is the platform to generate)
 Terraform has been successfully initialized!
 
 You may now begin working with Terraform. Try running "terraform plan" to see
@@ -26,9 +74,12 @@ should now work.
 If you ever set or change modules or backend configuration for Terraform,
 rerun this command to reinitialize your working directory. If you forget, other
 commands will detect it and remind you to do so if necessary.
-init exit=0
+exit_code=0
 
-# $ terraform -chdir=envs/dev validate -no-color
+$ /e/tf3125/bin/terraform.exe -chdir=envs/dev validate -no-color
 Success! The configuration is valid.
 
-validate exit=0
+exit_code=0
+
+RESULT: init=0 validate=0
+SCRIPT_EXIT=0

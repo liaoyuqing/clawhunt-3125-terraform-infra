@@ -1,5 +1,13 @@
-# requirement: bootstrap resources set prevent_destroy
-# $ grep -n prevent_destroy bootstrap/*.tf
+# Requirement: bootstrap resources carry prevent_destroy in the code, not only in prose
+#
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64)
+#
+#   $ grep -n prevent_destroy bootstrap/*.tf
+#
+# Four hits: the state bucket and the lock table (and their two companion
+# resources) each set prevent_destroy = true, so a destroy plan stops before
+# deleting the bucket that holds every environment's state.
+
 bootstrap/main.tf:18:# Both carry prevent_destroy, so a stray destroy plan stops before deleting the
 bootstrap/main.tf:45:    prevent_destroy = true
 bootstrap/main.tf:55:    prevent_destroy = true

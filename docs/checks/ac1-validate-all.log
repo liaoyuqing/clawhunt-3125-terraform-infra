@@ -1,5 +1,20 @@
-# AC 1 - init (no backend) + validate over 8 modules, 3 environments and bootstrap
-# $ bash scripts/validate-all.sh
+# AC1 - terraform validate for every module, environment and bootstrap directory
+#
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), Terraform v1.9.8 windows_amd64
+# (releases.hashicorp.com, SHA256 verified - see docs/checks/terraform-binary.log).
+#
+#   $ bash scripts/validate-all.sh
+#
+# Runs in a throwaway copy of the repository with .terraform and
+# .terraform.lock.hcl removed first, so nothing is inherited from an earlier init.
+# Each directory gets "init -backend=false" (validate needs the provider schema,
+# not the state bucket) and then "validate". The environments therefore prove the
+# module wiring and the provider schema; the s3 backend itself is proven
+# separately in docs/checks/ac1-init-validate.log, where init runs with a real
+# -backend-config and no -backend=false.
+#
+# Provider install used a local filesystem mirror (docs/terraformrc.mirror.example)
+# because this network times out on the provider release download.
 
 terraform=Terraform v1.9.8
 
@@ -17,4 +32,4 @@ terraform=Terraform v1.9.8
 [OK  ] bootstrap - Success! The configuration is valid.
 
 validated=12 failed=0
-exit=0
+EXIT=0

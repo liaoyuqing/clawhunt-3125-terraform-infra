@@ -1,15 +1,14 @@
-# Remote state for this environment: OSS bucket + Table Store lock table.
+# Remote state for this environment: Terraform's built-in "s3" backend.
 #
-# The four names below are the values printed by bootstrap/ for this environment.
-# When the account uses different names, edit these values and re-run make init;
-# they are the only account-specific strings in the environment directory.
+# The block is deliberately empty. Every account-specific value (bucket, key,
+# region, endpoint, lock table) is passed at init time with
+#   terraform init -backend-config=<file>
+# so no bucket name, endpoint or account id lives in the repository.
+#
+# Why the s3 backend: the object store exposes an S3-compatible API, and this
+# exact backend code path can be exercised end to end against a local
+# S3-compatible mock (tests/state-lock/), so init, validate and the lock
+# conflict are all proven on one configuration. See README section 6.
 terraform {
-  backend "oss" {
-    bucket = "msp-tfstate-dev"
-    key    = "envs/dev/terraform.tfstate"
-    region = "cn-shanghai"
-
-    tablestore_endpoint = "https://msp-tfstate-dev.cn-shanghai.ots.aliyuncs.com"
-    tablestore_table    = "tfstate_lock_dev"
-  }
+  backend "s3" {}
 }

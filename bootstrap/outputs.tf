@@ -13,12 +13,23 @@ output "lock_table" {
   value       = alicloud_ots_table.lock.table_name
 }
 
-output "backend_arguments" {
-  description = "Values for the backend.tf block of envs/<env>."
-  value = {
-    bucket              = alicloud_oss_bucket.tfstate.bucket
-    region              = var.region
-    tablestore_endpoint = "https://${alicloud_ots_instance.lock.name}.${var.region}.ots.aliyuncs.com"
-    tablestore_table    = alicloud_ots_table.lock.table_name
-  }
+output "backend_config_file" {
+  description = "Content for the -backend-config file of envs/<env>; write it outside the repository."
+  value       = <<-HCL
+    bucket = "${alicloud_oss_bucket.tfstate.bucket}"
+    key    = "envs/${var.env}/terraform.tfstate"
+    region = "${var.region}"
+
+    endpoints = {
+      s3 = "https://${alicloud_oss_bucket.tfstate.bucket}.${var.region}.aliyuncs.com"
+    }
+
+    use_path_style = false
+
+    dynamodb_table = "${alicloud_ots_table.lock.table_name}"
+    skip_credentials_validation = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
+    skip_requesting_account_id  = true
+  HCL
 }

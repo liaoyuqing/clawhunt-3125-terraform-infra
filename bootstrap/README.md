@@ -4,7 +4,8 @@ One-time stack that creates the remote state store for one environment:
 
 | Resource | Setting | Why |
 | --- | --- | --- |
-| `alicloud_oss_bucket.tfstate` | `acl = "private"`, versioning `Enabled`, SSE `AES256`, `prevent_destroy` | state is private, every write keeps the previous object version, bytes are encrypted at rest, and a destroy plan cannot remove it |
+| `alicloud_oss_bucket.tfstate` | versioning `Enabled`, SSE `AES256`, `prevent_destroy` | every write keeps the previous object version, bytes are encrypted at rest, and a destroy plan cannot remove it |
+| `alicloud_oss_bucket_acl.tfstate` | `acl = "private"`, `prevent_destroy` | the state bucket is never public |
 | `alicloud_ots_instance.lock` | `HighPerformance`, `prevent_destroy` | hosts the lock table, survives a destroy plan |
 | `alicloud_ots_table.lock` | primary key `LockID` (STRING), `time_to_live = -1`, `max_version = 1`, `prevent_destroy` | one row per held lock; a lock row never expires or keeps history |
 
@@ -15,13 +16,26 @@ cp terraform.tfvars.example terraform.tfvars
 terraform init
 terraform plan -out=bootstrap.out
 terraform apply bootstrap.out
-terraform output -json backend_arguments
+terraform output -raw backend_config_file > ../secrets/dev.backend.hcl
 ```
 
-Copy the printed values into the `backend "oss" {}` block of
-`envs/<env>/backend.tf`, then initialise that environment with
-`make init ENV=<env>`.
+The last line writes the `-backend-config` file for `envs/dev` **outside** the
+repository (`../secrets/` is git-ignored). `envs/<env>/backend.tf` stays an empty
+`backend "s3" {}` block, so no bucket name or endpoint is ever committed. Then:
+
+```bash
+make init ENV=dev BACKEND_CONFIG=../secrets/dev.backend.hcl
+```
 
 Buckets are globally unique: append an account-specific suffix to
 `state_bucket` if the name is already taken. The same applies to
 `lock_instance`, which is account-unique inside one region.
+
+## Note on the lock table
+
+The `s3` backend locks through the DynamoDB protocol (`PutItem` with a
+`attribute_not_exists(LockID)` condition). The Table Store table above has the
+matching key schema, but Table Store does not expose a DynamoDB-compatible
+endpoint, so the lock only works against an endpoint that speaks that protocol.
+See section 6.2 and section 11 of the repository README for the two supported
+choices.

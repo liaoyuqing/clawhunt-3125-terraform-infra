@@ -1,55 +1,42 @@
 #!/usr/bin/env node
 // Reproduces the "two terminals run plan at the same time" case from the
-// acceptance criteria, against an S3-compatible object store plus a
-// DynamoDB-compatible lock table - the same protocol Terraform uses for the
-// OSS backend with a Table Store lock table.
+// acceptance criteria against the same backend the environments use: the native
+// "s3" backend, backed here by an S3-compatible object store plus a
+// DynamoDB-compatible lock table served by the local mock.
 //
 // Terminal A holds the lock (an apply waiting for confirmation); terminal B
 // then runs plan and must fail with "Error acquiring the state lock".
 //
-// Required environment:
-//   MOTO_ENDPOINT  address of the S3 / DynamoDB compatible mock server
+// Required:
+//   BACKEND_CONFIG  path to the -backend-config file used by every terraform
+//                   command here (run-offline.sh builds it from
+//                   tests/state-lock/backend-mock.hcl plus the mock endpoint).
+//                   Passing the same file to init and to both terminals is what
+//                   makes this the same code path as envs/<env>.
 // Optional:
-//   TF            terraform binary (default: terraform)
-//   STATE_BUCKET  state bucket, must already exist (default: tfstate-demo)
-//   LOCK_TABLE    lock table, must already exist  (default: tfstate-lock)
+//   TF              terraform binary (default: terraform)
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
+import { mkdtempSync, copyFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const endpoint = process.env.MOTO_ENDPOINT;
-if (!endpoint) {
-  console.error("MOTO_ENDPOINT is required (address of the local mock server).");
+const backendConfig = process.env.BACKEND_CONFIG;
+if (!backendConfig || !existsSync(backendConfig)) {
+  console.error("BACKEND_CONFIG is required (path to the -backend-config file).");
+  process.exit(2);
+}
+if (!process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) {
+  console.error("AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY must be exported.");
   process.exit(2);
 }
 
 const tf = process.env.TF || "terraform";
-const bucket = process.env.STATE_BUCKET || "tfstate-demo";
-const lockTable = process.env.LOCK_TABLE || "tfstate-lock";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const work = mkdtempSync(path.join(tmpdir(), "tf-lock-"));
 
 copyFileSync(path.join(here, "main.tf"), path.join(work, "main.tf"));
-
-const backend = `bucket = "${bucket}"
-key    = "lock-demo/terraform.tfstate"
-region = "us-east-1"
-access_key = "test"
-secret_key = "test"
-skip_credentials_validation = true
-skip_metadata_api_check     = true
-skip_region_validation      = true
-skip_requesting_account_id  = true
-force_path_style            = true
-dynamodb_table = "${lockTable}"
-endpoints = {
-  s3       = "${endpoint}"
-  dynamodb = "${endpoint}"
-}
-`;
-writeFileSync(path.join(work, "backend.hcl"), backend);
+console.log(`backend config: ${backendConfig}`);
 
 function run(args) {
   const r = spawnSync(tf, args, { cwd: work, encoding: "utf8" });
@@ -65,7 +52,7 @@ async function waitFor(pred, ms, label) {
 }
 
 console.log("=== step 1: terraform init, object store + lock table");
-const init = run(["init", "-input=false", "-no-color", "-backend-config=backend.hcl"]);
+const init = run(["init", "-input=false", "-no-color", `-backend-config=${backendConfig}`]);
 console.log(init.out.trim());
 if (init.code !== 0) {
   console.error("init failed");

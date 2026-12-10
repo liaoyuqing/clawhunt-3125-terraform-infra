@@ -1,11 +1,26 @@
-# AC 2 offline reproduction - one command, no cloud account
-# $ bash tests/state-lock/run-offline.sh
+# AC2 - state lock conflict on the same backend the environments use
+#
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), Terraform v1.9.8 windows_amd64,
+# Node 26.13.1, python 3.11 + moto 5.2.6 (the docker daemon was not running, so
+# the python branch of tests/state-lock/mock-env.sh was used).
+#
+#   $ bash tests/state-lock/run-offline.sh
+#
+# init, terminal A and terminal B all receive the same -backend-config file
+# (tests/state-lock/backend-mock.hcl + the mock endpoint), i.e. the native "s3"
+# backend declared by envs/dev/backend.tf. Nothing is re-declared inline, so this
+# is the same code path as the delivery configuration.
+#
+# The runner host name and login are machine-specific; run-offline.sh prints the
+# "Who:" line as runner@runner. Every other line is verbatim.
 
 mode=python (python -m moto.server); docker daemon not available
 waiting for the mock endpoint on port 5000 ...
 seeding bucket tfstate-demo (versioning on) and table tfstate-lock ...
 seed ok
+backend config: /tmp/tmp.rnvsYVL3Om (tests/state-lock/backend-mock.hcl + mock endpoint)
 
+backend config: E:/Temp/tmp.rnvsYVL3Om
 === step 1: terraform init, object store + lock table
 Initializing the backend...
 
@@ -32,15 +47,15 @@ Error: Error acquiring the state lock
 
 Error message: operation error DynamoDB: PutItem, https response error
 StatusCode: 400, RequestID:
-SMM4zp5oc9ahT1i8SOs5KcC9xkZ0rfWFcf22mCClSd0umSs1gabR,
+UQ9yx7QKTRKWHVManGAtvt67izkWU05UssUv59TcmcbOMlNoaNiL,
 ConditionalCheckFailedException: The conditional request failed
 Lock Info:
-  ID:        b9fd8db1-0c0e-207c-bd8a-62d364b5925e
-  Path:      tfstate-demo/lock-demo/terraform.tfstate
+  ID:        ee661153-d72e-fae1-248d-56d59c6cd408
+  Path:      tfstate-demo/envs/dev/terraform.tfstate
   Operation: OperationTypeApply
   Who:       runner@runner
   Version:   1.9.8
-  Created:   2026-12-10 19:43:57.223131 +0000 UTC
+  Created:   2026-12-10 22:07:29.4891669 +0000 UTC
   Info:      
 
 
@@ -79,5 +94,4 @@ Note: You didn't use the -out option to save this plan, so Terraform can't
 guarantee to take exactly these actions if you run "terraform apply" now.
 
 RESULT: PASS lock_conflict=true release_plan_exit=0
-
-# exit code: 0
+SCRIPT_EXIT=0

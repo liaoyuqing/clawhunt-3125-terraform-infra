@@ -1,5 +1,13 @@
-# AC 1 - variable validation, 1 baseline + 11 negative cases
-# $ bash scripts/check-variable-validation.sh dev
+# AC1 - variable validation, 1 baseline + 11 negative cases
+#
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), Terraform v1.9.8 windows_amd64
+#
+#   $ bash scripts/check-variable-validation.sh dev
+#
+# plan runs in a throwaway copy of envs/dev whose backend.tf is swapped for a
+# local backend, so no cloud account and no state bucket are involved. Every
+# negative case must exit non-zero with "Invalid value for variable" and the
+# expected message.
 
 env=dev (plan runs in a throwaway copy of envs/dev) terraform=Terraform v1.9.8
 [PASS] baseline terraform.tfvars.example - accepted

@@ -1,11 +1,32 @@
-# Optional: use a provider mirror when the public registry is slow or blocked.
-# Point TF_CLI_CONFIG_FILE at this file before running terraform init.
-provider_installation {
-  network_mirror {
-    url     = "https://mirrors.aliyun.com/terraform/"
-    include = ["registry.terraform.io/*/*"]
-  }
-  direct {
-    exclude = ["registry.terraform.io/*/*"]
-  }
-}
+# Provider installation override, for machines where the public registry is slow,
+# blocked, or where the provider release download (github.com/aliyun/...)
+# times out. Point TF_CLI_CONFIG_FILE at a copy of this file before init.
+#
+# Option A - network mirror (any registry-protocol mirror that carries
+# registry.terraform.io/aliyun/alicloud):
+#
+# provider_installation {
+#   network_mirror {
+#     url     = "https://<mirror-host>/terraform/"
+#     include = ["registry.terraform.io/*/*"]
+#   }
+#   direct {
+#     exclude = ["registry.terraform.io/*/*"]
+#   }
+# }
+#
+# Option B - filesystem mirror, used for the evidence logs in docs/checks/.
+# Terraform reads a directory laid out as
+#   <path>/registry.terraform.io/aliyun/alicloud/<version>/<os>_<arch>/terraform-provider-alicloud_v<version>
+# and prints a warning that it had to calculate lock-file checksums locally
+# (expected: the mirror carries no signed checksum file).
+#
+# provider_installation {
+#   filesystem_mirror {
+#     path    = "<absolute-path-to-mirror>"
+#     include = ["registry.terraform.io/aliyun/alicloud"]
+#   }
+#   direct {
+#     exclude = ["registry.terraform.io/aliyun/alicloud"]
+#   }
+# }

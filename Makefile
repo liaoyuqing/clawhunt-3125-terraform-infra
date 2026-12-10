@@ -1,14 +1,20 @@
 # Terraform entrypoints for the three environments.
-#   make init ENV=dev      - download providers and configure the OSS backend in backend.tf
+#   make init ENV=dev BACKEND_CONFIG=../secrets/dev.backend.hcl
+#                          - download providers and configure the s3 backend
 #   make plan ENV=dev      - write envs/dev/plan.out
 #   make apply ENV=dev     - apply envs/dev/plan.out (refused when plan.out is missing or stale)
-#   make init-offline ENV=dev - provider-only init, for validate/lint without cloud credentials
+#   make init-offline ENV=dev - provider-only init, for validate/lint without any backend
 #   make validate ENV=dev  - terraform validate on envs/dev
 #   make fmt               - check formatting of every .tf file
+#
+# backend.tf holds an empty "s3" block on purpose: every account-specific value
+# comes from BACKEND_CONFIG, so no bucket name, endpoint or account id is stored
+# in the repository. Template: docs/backend-config.example.hcl.
 
 ENV ?= dev
 TF ?= terraform
 TF_FLAGS ?= -no-color
+BACKEND_CONFIG ?=
 
 ENV_DIR := envs/$(ENV)
 PLAN_FILE := $(ENV_DIR)/plan.out
@@ -18,9 +24,13 @@ TF_SOURCES := $(wildcard $(ENV_DIR)/*.tf) $(wildcard $(ENV_DIR)/*.tfvars) Makefi
 
 help:
 	@echo "Targets: init init-offline validate fmt plan apply output  (ENV=dev|test|prod)"
+	@echo "init/plan need BACKEND_CONFIG=<file>, see docs/backend-config.example.hcl"
 
+# No backend config means no bucket, no endpoint, no lock table: refuse instead
+# of letting terraform fall back to a local state file that nobody would notice.
 init:
-	$(TF) -chdir=$(ENV_DIR) init $(TF_FLAGS) -input=false
+	@test -n "$(BACKEND_CONFIG)" || { echo "init refused: BACKEND_CONFIG is empty."; echo "Run: make init ENV=$(ENV) BACKEND_CONFIG=../secrets/$(ENV).backend.hcl"; exit 1; }
+	$(TF) -chdir=$(ENV_DIR) init $(TF_FLAGS) -input=false -backend-config=$(BACKEND_CONFIG)
 
 init-offline:
 	$(TF) -chdir=$(ENV_DIR) init $(TF_FLAGS) -input=false -backend=false

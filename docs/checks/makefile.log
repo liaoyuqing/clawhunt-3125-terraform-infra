@@ -1,20 +1,34 @@
 # Makefile entrypoints and the apply guard
-# $ make help
+#
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), GNU Make 4.4.1,
+# Terraform v1.9.8 windows_amd64 (path shortened to the tools directory).
+#
+# init and plan require BACKEND_CONFIG; without it the target refuses instead of
+# silently writing a local state file. apply only ever consumes plan.out.
+
+$ make help
 Targets: init init-offline validate fmt plan apply output  (ENV=dev|test|prod)
+init/plan need BACKEND_CONFIG=<file>, see docs/backend-config.example.hcl
 exit=0
 
-# $ make fmt
-terraform fmt -no-color -recursive -check -diff
+$ make fmt
+E:/tf3125/bin/terraform.exe fmt -no-color -recursive -check -diff
 exit=0
 
-# $ make apply ENV=dev   (no plan.out)
+$ make apply ENV=dev   (no plan.out)
 apply refused: envs/dev/plan.out is missing.
 Run: make plan ENV=dev
-make: *** [Makefile:43: apply] Error 1
+make: *** [Makefile:53: apply] Error 1
 exit=2
 
-# $ touch envs/dev/main.tf   (plan.out older than sources)
+$ make apply ENV=dev   (plan.out older than envs/dev/main.tf)
 apply refused: envs/dev/plan.out is older than the newest .tf/.tfvars change in envs/dev.
 Run: make plan ENV=dev
-make: *** [Makefile:51: envs/dev/plan.out] Error 1
+make: *** [Makefile:61: envs/dev/plan.out] Error 1
+exit=2
+
+$ make init ENV=dev   (no BACKEND_CONFIG)
+init refused: BACKEND_CONFIG is empty.
+Run: make init ENV=dev BACKEND_CONFIG=../secrets/dev.backend.hcl
+make: *** [Makefile:32: init] Error 1
 exit=2
