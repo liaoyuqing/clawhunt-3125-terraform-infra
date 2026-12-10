@@ -1,0 +1,86 @@
+# AC 1 (supporting) - input validation of envs/dev: one baseline plus one case per rule
+# $ bash scripts/check-variable-validation.sh dev
+
+env=dev (plan runs in a throwaway copy of envs/dev) terraform=Terraform v1.9.8
+[PASS] baseline terraform.tfvars.example - accepted
+[PASS] env=staging - rejected: env must be one of dev, test or prod
+    Error: Invalid value for variable
+    
+      on variables.tf line 21:
+      21: variable "env" {
+        ├────────────────
+        │ var.env is "staging"
+[PASS] env=DEV (case sensitive) - rejected: env must be one of dev, test or prod
+    Error: Invalid value for variable
+    
+      on variables.tf line 21:
+      21: variable "env" {
+        ├────────────────
+        │ var.env is "DEV"
+[PASS] region=shanghai (missing the cn-/ap- prefix) - rejected: region must be a full region id
+    Error: Invalid value for variable
+    
+      on variables.tf line 1:
+       1: variable "region" {
+        ├────────────────
+        │ var.region is "shanghai"
+[PASS] region=cn-shanghai-5x (zone suffix is one digit) - rejected: region must be a full region id
+    Error: Invalid value for variable
+    
+      on variables.tf line 1:
+       1: variable "region" {
+        ├────────────────
+        │ var.region is "cn-shanghai-5x"
+[PASS] project_prefix=9msp (must start with a letter) - rejected: project_prefix must be 2-20 characters
+    Error: Invalid value for variable
+    
+      on variables.tf line 11:
+      11: variable "project_prefix" {
+        ├────────────────
+        │ var.project_prefix is "9msp"
+[PASS] project_prefix=thisprefixiswaytoolong (21 chars) - rejected: project_prefix must be 2-20 characters
+    Error: Invalid value for variable
+    
+      on variables.tf line 11:
+      11: variable "project_prefix" {
+        ├────────────────
+        │ var.project_prefix is "thisprefixiswaytoolong"
+[PASS] state_bucket=AB (uppercase) - rejected: state_bucket must be 3-63 characters
+    Error: Invalid value for variable
+    
+      on variables.tf line 31:
+      31: variable "state_bucket" {
+        ├────────────────
+        │ var.state_bucket is "AB"
+[PASS] lock_table=lock-table (hyphen not allowed) - rejected: lock_table must be 3-255 characters
+    Error: Invalid value for variable
+    
+      on variables.tf line 41:
+      41: variable "lock_table" {
+        ├────────────────
+        │ var.lock_table is "lock-table"
+[PASS] tags without cost_center - rejected: tags must contain a non-empty value
+    Error: Invalid value for variable
+    
+      on variables.tf line 51:
+      51: variable "tags" {
+        ├────────────────
+        │ var.tags is map of string with 2 elements
+[PASS] tags with blank owner_team - rejected: tags must contain a non-empty value
+    Error: Invalid value for variable
+    
+      on variables.tf line 51:
+      51: variable "tags" {
+        ├────────────────
+        │ var.tags is map of string with 3 elements
+[PASS] tags[env]=test while env=dev - rejected: must equal var.env
+    Error: Invalid value for variable
+    
+      on variables.tf line 51:
+      51: variable "tags" {
+        ├────────────────
+        │ var.env is "dev"
+
+passed=12 failed=0
+
+# exit code: 0

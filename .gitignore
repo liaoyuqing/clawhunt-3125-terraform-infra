@@ -1,0 +1,34 @@
+# Terraform state and variable files never enter the repository.
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+crash.log
+crash.*.log
+
+# Environment variable values (each environment keeps its own copy locally).
+*.tfvars
+*.tfvars.json
+*.auto.tfvars
+!*.tfvars.example
+
+# Provider and module cache.
+.terraform/
+.terraform.tfstate.lock.info
+
+# Saved plans and local overrides.
+plan.out
+plan.bin
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Backend configuration with account-specific bucket names.
+backend.hcl
+!backend.hcl.example
+
+# Editor and OS noise.
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+# Optional: use a provider mirror when the public registry is slow or blocked.
+# Point TF_CLI_CONFIG_FILE at this file before running terraform init.
+provider_installation {
+  network_mirror {
+    url     = "https://mirrors.aliyun.com/terraform/"
+    include = ["registry.terraform.io/*/*"]
+  }
+  direct {
+    exclude = ["registry.terraform.io/*/*"]
+  }
+}

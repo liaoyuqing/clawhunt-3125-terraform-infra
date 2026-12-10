@@ -1,0 +1,21 @@
+# Terraform version used for every check in this directory:
+#   Terraform v1.9.8
+
+# AC 1 - envs/dev: terraform init then terraform validate
+# $ cd envs/dev && terraform init -backend=false -input=false -no-color
+
+Initializing modules...
+Initializing provider plugins...
+- Reusing previous version of aliyun/alicloud from the dependency lock file
+- Using previously-installed aliyun/alicloud v1.291.0
+
+Terraform has been successfully initialized!
+
+# exit code: 0
+
+# $ cd envs/dev && terraform validate -no-color
+
+Success! The configuration is valid.
+
+
+# exit code: 0

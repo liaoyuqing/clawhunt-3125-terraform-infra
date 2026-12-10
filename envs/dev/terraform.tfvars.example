@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars (git-ignored) and adjust.
+
+region         = "cn-shanghai"
+project_prefix = "msp"
+env            = "dev"
+state_bucket   = "msp-tfstate-dev"
+lock_table     = "tfstate_lock_dev"
+
+tags = {
+  env         = "dev"
+  owner_team  = "platform-infra"
+  cost_center = "CC-1001"
+}

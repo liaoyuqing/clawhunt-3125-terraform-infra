@@ -1,0 +1,21 @@
+# AC 1 (supporting) - init (no backend) and validate for every module, environment and bootstrap
+# $ bash scripts/validate-all.sh
+
+terraform=Terraform v1.9.8
+
+[OK  ] modules/bastion - Success! The configuration is valid.
+[OK  ] modules/compute - Success! The configuration is valid.
+[OK  ] modules/kms - Success! The configuration is valid.
+[OK  ] modules/network - Success! The configuration is valid.
+[OK  ] modules/oss - Success! The configuration is valid.
+[OK  ] modules/postgres - Success! The configuration is valid.
+[OK  ] modules/redis - Success! The configuration is valid.
+[OK  ] modules/security_group - Success! The configuration is valid.
+[OK  ] envs/dev - Success! The configuration is valid.
+[OK  ] envs/prod - Success! The configuration is valid.
+[OK  ] envs/test - Success! The configuration is valid.
+[OK  ] bootstrap - Success! The configuration is valid.
+
+validated=12 failed=0
+
+# exit code: 0

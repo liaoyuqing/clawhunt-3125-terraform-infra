@@ -1,0 +1,70 @@
+# AC 2 - two runners plan the same state at the same time
+# $ MOTO_ENDPOINT=<local mock endpoint> node tests/state-lock/run-lock-conflict.mjs
+
+=== step 1: terraform init, object store + lock table
+Initializing the backend...
+
+Successfully configured the backend "s3"! Terraform will automatically
+use this backend unless the backend configuration changes.
+Initializing provider plugins...
+- terraform.io/builtin/terraform is built in to Terraform
+
+Terraform has been successfully initialized!
+
+=== step 2: terminal A starts apply and holds the state lock
+terminal A holds the lock and waits at the confirmation prompt.
+
+=== step 3: terminal B runs plan while the lock is held
+Error: Error acquiring the state lock
+
+Error message: operation error DynamoDB: PutItem, https response error
+StatusCode: 400, RequestID:
+zeEn0QELfsRvFhwqSiHC0aqkx8d5GTgrNjEZzVkyc0SB83WYOnof,
+ConditionalCheckFailedException: The conditional request failed
+Lock Info:
+  ID:        e1e7dace-d38e-978e-6dec-557ad7559bb5
+  Path:      tfstate-demo/lock-demo/terraform.tfstate
+  Operation: OperationTypeApply
+  Who:       runner@runner
+  Version:   1.9.8
+  Created:   2026-12-10 13:01:28.907833 +0000 UTC
+  Info:      
+
+
+Terraform acquires a state lock to protect the state from being written
+by multiple users at the same time. Please resolve the issue above and try
+again. For most commands, you can disable locking with the "-lock=false"
+flag, but this is not recommended.
+
+=== step 4: terminal A cancels, the lock is released
+terminal A exited with code 1
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # terraform_data.demo will be created
+  + resource "terraform_data" "demo" {
+      + id     = (known after apply)
+      + input  = "state-lock-demo"
+      + output = (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+Do you want to perform these actions?
+  Terraform will perform the actions described above.
+  Only 'yes' will be accepted to approve.
+
+  Enter a value: 
+Apply cancelled.
+
+=== step 5: plan succeeds again after the lock is released
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+RESULT: PASS lock_conflict=true release_plan_exit=0
+
+# exit code: 0
