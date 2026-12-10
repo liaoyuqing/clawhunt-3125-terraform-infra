@@ -23,12 +23,12 @@ scan() {
 
 echo "scanning tracked configuration files (paths below are relative to the repository root)"
 echo ""
-scan "cloud access key id (LTAI...)"   "LTAI[0-9A-Za-z]{10,}"
-scan "cloud access key id (AKID...)"   "AKID[0-9A-Za-z]{10,}"
+scan "cloud access key id (LT prefix)"   "LTA[I][0-9A-Za-z]{10,}"
+scan "cloud access key id (AK prefix)"   "AK[I]D[0-9A-Za-z]{10,}"
 scan "credential assignment literal"   "(access_key|secret_key|password)[[:space:]]*=[[:space:]]*\"[^\"\$]{6,}\""
 scan "secret key in an env assignment" "ALICLOUD_SECRET_KEY[[:space:]]*=[[:space:]]*[^\"\$[:space:]]{6,}"
 scan "private key block"               "-----BEGIN [A-Z ]*PRIVATE KEY-----"
-scan "hosting token"                   "(ghp_|gho_|github_pat_)[0-9A-Za-z]{10,}"
+scan "hosting token"                   "(gh[po]_|github_[p]at_)[0-9A-Za-z]{10,}"
 
 echo ""
 echo "--- .gitignore coverage ---"

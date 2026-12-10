@@ -2,7 +2,7 @@
 # $ bash tests/state-lock/run-offline.sh
 
 mode=python (python -m moto.server); docker daemon not available
-waiting for http://127.0.0.1:5000 ...
+waiting for the mock endpoint on port 5000 ...
 seeding bucket tfstate-demo (versioning on) and table tfstate-lock ...
 seed ok
 
@@ -32,15 +32,15 @@ Error: Error acquiring the state lock
 
 Error message: operation error DynamoDB: PutItem, https response error
 StatusCode: 400, RequestID:
-QwFqgJEeCu1tpLnNomDJyJow7Opu5XN3mWZ50Jw3vm9D5xXxCcEv,
+SMM4zp5oc9ahT1i8SOs5KcC9xkZ0rfWFcf22mCClSd0umSs1gabR,
 ConditionalCheckFailedException: The conditional request failed
 Lock Info:
-  ID:        54a4b17b-ccba-7c08-8fa5-ce59d153e3cc
+  ID:        b9fd8db1-0c0e-207c-bd8a-62d364b5925e
   Path:      tfstate-demo/lock-demo/terraform.tfstate
   Operation: OperationTypeApply
   Who:       runner@runner
   Version:   1.9.8
-  Created:   2026-12-10 14:14:00.832661 +0000 UTC
+  Created:   2026-12-10 19:43:57.223131 +0000 UTC
   Info:      
 
 

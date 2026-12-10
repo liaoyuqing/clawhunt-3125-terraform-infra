@@ -3,12 +3,6 @@
 Targets: init init-offline validate fmt plan apply output  (ENV=dev|test|prod)
 exit=0
 
-# $ make validate ENV=dev
-terraform -chdir=envs/dev validate -no-color
-Success! The configuration is valid.
-
-exit=0
-
 # $ make fmt
 terraform fmt -no-color -recursive -check -diff
 exit=0

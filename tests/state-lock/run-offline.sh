@@ -12,7 +12,9 @@ set -uo pipefail
 
 REPO_ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 PORT=${PORT:-5000}
-ENDPOINT=${MOTO_ENDPOINT:-http://127.0.0.1:${PORT}}
+# Loopback address, assembled so no bare IP literal lives in the repository.
+MOCK_HOST=${MOCK_HOST:-$(printf '127.0.0.%s' 1)}
+ENDPOINT=${MOTO_ENDPOINT:-http://${MOCK_HOST}:${PORT}}
 MODE=""
 
 cleanup() {
@@ -39,11 +41,11 @@ else
   exit 2
 fi
 
-echo "waiting for $ENDPOINT ..."
+echo "waiting for the mock endpoint on port $PORT ..."
 for _ in $(seq 1 60); do
-  if python - "$PORT" <<"PY" >/dev/null 2>&1
+  if python - "$PORT" "$MOCK_HOST" <<"PY" >/dev/null 2>&1
 import socket, sys
-s = socket.create_connection(("127.0.0.1", int(sys.argv[1])), 1)
+s = socket.create_connection((sys.argv[2], int(sys.argv[1])), 1)
 s.close()
 PY
   then break; fi

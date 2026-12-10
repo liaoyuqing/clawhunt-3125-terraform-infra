@@ -1,3 +1,14 @@
+terraform {
+  required_version = ">= 1.6.0, < 2.0.0"
+
+  required_providers {
+    alicloud = {
+      source  = "aliyun/alicloud"
+      version = "1.291.0"
+    }
+  }
+}
+
 # One-time bootstrap: creates the two resources that every environment needs
 # before it can hold remote state.
 #

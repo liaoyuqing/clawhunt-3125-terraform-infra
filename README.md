@@ -32,7 +32,7 @@
 
 | 组件 | 要求 | 本单实测版本 |
 | --- | --- | --- |
-| Terraform | >= 1.6（`envs/*/main.tf` 与 `bootstrap/versions.tf` 锁定 `>= 1.6.0, < 2.0.0`） | 1.9.8 windows_amd64 |
+| Terraform | >= 1.6（`envs/*/main.tf` 与 `bootstrap/main.tf` 的 terraform 块都锁定 `>= 1.6.0, < 2.0.0`） | 1.9.8 windows_amd64 |
 | alicloud provider | `required_providers` 精确锁定 `1.291.0` | 1.291.0 |
 | GNU Make | 任意版本（Windows 可用 ezwinports make 4.4.1） | 4.4.1 |
 | 云凭证 | 环境变量 `ALICLOUD_ACCESS_KEY` / `ALICLOUD_SECRET_KEY`，或挂载在运行机上的 RAM 角色 | 未在仓库中出现任何值 |
