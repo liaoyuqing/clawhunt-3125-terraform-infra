@@ -7,10 +7,11 @@
 #
 #   $ bash tests/state-lock/run-ac1-init-validate.sh
 #
-# backend: envs/dev/backend.tf declares the native "s3" backend as an empty block.
+# backend: envs/dev/backend.tf declares the native "oss" backend as an empty block.
 # The -backend-config file is generated at run time from
-# tests/state-lock/backend-mock.hcl plus the mock endpoint; it is the SAME backend
-# type and the SAME command as production, only the endpoint differs. There is no
+# tests/state-lock/backend-mock.hcl plus the two mock endpoints (object store on a
+# local port, Table Store protocol stub on another); it is the SAME backend type
+# and the SAME command as production, only the endpoints differ. There is no
 # -backend=false anywhere in this log.
 #
 # Provider note: this network reaches registry.terraform.io metadata but times out
@@ -18,21 +19,20 @@
 # network mirror of the same package (TF_CLI_CONFIG_FILE pointing at the sample in
 # docs/terraformrc.mirror.example, Option A). Terraform reports the install as
 # "verified checksum" and still warns that the freshly created lock file only
-# carries windows_amd64 checksums - that warning is about other platforms.
-#
-# The -backend-config file in the command line is a temporary file created by
-# mock-env.sh and removed when the script exits.
+# carries windows_amd64 checksums, which is why the lock file is git-ignored; CI
+# runs `terraform providers lock -platform=linux_amd64` to cover the other platforms.
 
-mode=python (python -m moto.server); docker daemon not available
-waiting for the mock endpoint on port 5000 ...
-seeding bucket tfstate-demo (versioning on) and table tfstate-lock ...
+docker compose could not start the object store (image unavailable); falling back to python -m moto.server
+mode=python (python -m moto.server for the object store)
+waiting for the object store on port 5000 and the lock-table stub on port 5100 ...
+seeding bucket tfstate-demo (versioning on) ...
 seed ok
-backend config: tmp.yzynS2diT9 (tests/state-lock/backend-mock.hcl + mock endpoint; temporary file, removed on exit)
+backend config: tmp.z2xqdEer9m (tests/state-lock/backend-mock.hcl + mock endpoints; temporary file, removed on exit)
 
-$ terraform -chdir=envs/dev init -input=false -no-color -backend-config=/tmp/tmp.yzynS2diT9
+$ terraform -chdir=envs/dev init -input=false -no-color -backend-config=<temporary file>
 Initializing the backend...
 
-Successfully configured the backend "s3"! Terraform will automatically
+Successfully configured the backend "oss"! Terraform will automatically
 use this backend unless the backend configuration changes.
 Initializing modules...
 - bastion in ..\..\modules\bastion

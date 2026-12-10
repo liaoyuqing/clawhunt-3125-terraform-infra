@@ -1,13 +1,13 @@
 # Terraform entrypoints for the three environments.
 #   make init ENV=dev BACKEND_CONFIG=../secrets/dev.backend.hcl
-#                          - download providers and configure the s3 backend
+#                          - download providers and configure the oss backend
 #   make plan ENV=dev      - write envs/dev/plan.out
 #   make apply ENV=dev     - apply envs/dev/plan.out (refused when plan.out is missing or stale)
 #   make init-offline ENV=dev - provider-only init, for validate/lint without any backend
 #   make validate ENV=dev  - terraform validate on envs/dev
 #   make fmt               - check formatting of every .tf file
 #
-# backend.tf holds an empty "s3" block on purpose: every account-specific value
+# backend.tf holds an empty "oss" block on purpose: every account-specific value
 # comes from BACKEND_CONFIG, so no bucket name, endpoint or account id is stored
 # in the repository. Template: docs/backend-config.example.hcl.
 

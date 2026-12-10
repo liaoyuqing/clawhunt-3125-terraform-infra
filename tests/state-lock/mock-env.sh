@@ -1,62 +1,98 @@
 #!/usr/bin/env bash
 # Shared helpers for the two offline checks:
-#   run-ac1-init-validate.sh  - terraform init (real s3 backend) + validate
+#   run-ac1-init-validate.sh  - terraform init (real oss backend) + validate
 #   run-offline.sh            - two-terminal state lock conflict
 #
-# Both go through the same backend configuration file, built here from
-# tests/state-lock/backend-mock.hcl plus an endpoint block that is assembled at
-# run time, so the repository never contains a bare address or a credential.
+# Both use the same backend configuration file, built here from
+# tests/state-lock/backend-mock.hcl plus the two endpoints, which are assembled
+# at run time so the repository never contains a bare address or a credential.
+#
+# Two local services stand in for the managed ones:
+#   - moto (S3 API)         for the OSS state bucket and its object versions
+#   - ots_stub.py (OTS API) for the Table Store lock table and its conditional
+#                           write; this is the protocol the oss backend uses
 set -uo pipefail
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 PORT=${PORT:-5000}
+OTS_PORT=${OTS_PORT:-5100}
 # Loopback address, assembled so no bare IP literal lives in the repository.
-MOCK_HOST=${MOCK_HOST:-$(printf '127.0.0.%s' 1)}
-ENDPOINT=${MOTO_ENDPOINT:-http://${MOCK_HOST}:${PORT}}
+MOCK_HOST=${MOCK_HOST:-$(printf "127.0.0.%s" 1)}
+OSS_ENDPOINT=${MOTO_ENDPOINT:-http://${MOCK_HOST}:${PORT}}
+OTS_ENDPOINT=${OTS_MOCK_ENDPOINT:-http://${MOCK_HOST}:${OTS_PORT}}
 MODE=""
 BACKEND_FILE=""
+TF_BIN=${TF:-terraform}
+PIDS=()
+
+winpath() {
+  if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf "%s" "$1"; fi
+}
 
 mock_cleanup() {
   if [ "$MODE" = "docker" ]; then
     docker compose -f "$REPO_ROOT/docker-compose.yml" down -v >/dev/null 2>&1 || true
-  elif [ "$MODE" = "python" ] && [ -n "${MOTO_PID:-}" ]; then
-    kill "$MOTO_PID" >/dev/null 2>&1 || true
   fi
+  for pid in "${PIDS[@]:-}"; do
+    [ -n "$pid" ] && kill "$pid" >/dev/null 2>&1 || true
+  done
   [ -n "$BACKEND_FILE" ] && rm -f "$BACKEND_FILE"
+}
+
+wait_port() {
+  local port="$1" label="$2"
+  for _ in $(seq 1 60); do
+    if python - "$port" "$MOCK_HOST" <<"PY" >/dev/null 2>&1
+import socket, sys
+s = socket.create_connection((sys.argv[2], int(sys.argv[1])), 1)
+s.close()
+PY
+    then return 0; fi
+    sleep 1
+  done
+  echo "timed out waiting for $label on port $port" >&2
+  return 1
 }
 
 mock_start() {
   if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 \
      && docker compose version >/dev/null 2>&1; then
-    MODE=docker
-    echo "mode=docker (docker-compose.yml)"
-    docker compose -f "$REPO_ROOT/docker-compose.yml" up -d --wait || { echo "docker compose up failed" >&2; exit 1; }
-  elif python -c "import moto" >/dev/null 2>&1; then
-    MODE=python
-    echo "mode=python (python -m moto.server); docker daemon not available"
-    python -m moto.server -p "$PORT" > "${TMPDIR:-/tmp}/moto-offline.log" 2>&1 &
-    MOTO_PID=$!
-  else
-    echo "need either a running docker daemon or python with moto[server] and boto3" >&2
-    exit 2
+    if docker compose -f "$REPO_ROOT/docker-compose.yml" up -d --wait >/dev/null 2>&1; then
+      MODE=docker
+      echo "mode=docker (docker-compose.yml for the object store)"
+    else
+      echo "docker compose could not start the object store (image unavailable); falling back to python -m moto.server"
+    fi
   fi
 
-  echo "waiting for the mock endpoint on port $PORT ..."
-  for _ in $(seq 1 60); do
-    if python - "$PORT" "$MOCK_HOST" <<"PY" >/dev/null 2>&1
-import socket, sys
-s = socket.create_connection((sys.argv[2], int(sys.argv[1])), 1)
-s.close()
-PY
-    then break; fi
-    sleep 1
-  done
+  if [ "$MODE" != "docker" ]; then
+    if python -c "import moto" >/dev/null 2>&1; then
+      MODE=python
+      echo "mode=python (python -m moto.server for the object store)"
+      python -m moto.server -p "$PORT" > "${TMPDIR:-/tmp}/moto-offline.log" 2>&1 &
+      PIDS+=("$!")
+    else
+      echo "need either docker compose or python with moto[server] and boto3" >&2
+      exit 2
+    fi
+  fi
+
+  # The Table Store side always runs as the stdlib stub: it is the only piece
+  # that has to speak the OTS protobuf API, and it needs no packages at all.
+  : > "$STUB_LOG_LOCAL"
+  OTS_STUB_LOG="$(winpath "$STUB_LOG_LOCAL")" python "$REPO_ROOT/tests/state-lock/ots_stub.py" \
+    --port "$OTS_PORT" --host "$MOCK_HOST" > "${TMPDIR:-/tmp}/ots-stub.log" 2>&1 &
+  PIDS+=("$!")
+
+  echo "waiting for the object store on port $PORT and the lock-table stub on port $OTS_PORT ..."
+  wait_port "$PORT" "object store" || exit 1
+  wait_port "$OTS_PORT" "lock-table stub" || exit 1
 }
 
-# Bucket (versioning on) + lock table, matching tests/state-lock/backend-mock.hcl.
+# Bucket with versioning on, matching tests/state-lock/backend-mock.hcl.
 mock_seed() {
-  echo "seeding bucket tfstate-demo (versioning on) and table tfstate-lock ..."
-  python - "$ENDPOINT" <<"PY"
+  echo "seeding bucket tfstate-demo (versioning on) ..."
+  python - "$OSS_ENDPOINT" <<"PY"
 import sys
 import boto3
 
@@ -64,32 +100,29 @@ endpoint = sys.argv[1]
 kw = dict(endpoint_url=endpoint, region_name="us-east-1",
           aws_access_key_id="test", aws_secret_access_key="test")
 s3 = boto3.client("s3", **kw)
-s3.create_bucket(Bucket="tfstate-demo")
+try:
+    s3.create_bucket(Bucket="tfstate-demo")
+except s3.exceptions.BucketAlreadyOwnedByYou:
+    pass
 s3.put_bucket_versioning(Bucket="tfstate-demo",
                          VersioningConfiguration={"Status": "Enabled"})
-ddb = boto3.client("dynamodb", **kw)
-ddb.create_table(
-    TableName="tfstate-lock",
-    KeySchema=[{"AttributeName": "LockID", "KeyType": "HASH"}],
-    AttributeDefinitions=[{"AttributeName": "LockID", "AttributeType": "S"}],
-    BillingMode="PAY_PER_REQUEST",
-)
 print("seed ok")
 PY
 }
 
-# backend-mock.hcl + the endpoint block; credentials stay in the environment.
+# backend-mock.hcl + the two endpoints; credentials stay in the environment.
 mock_backend_config() {
   BACKEND_FILE=$(mktemp)
   {
     cat "$REPO_ROOT/tests/state-lock/backend-mock.hcl"
     echo ""
-    echo "endpoints = {"
-    echo "  s3       = \"$ENDPOINT\""
-    echo "  dynamodb = \"$ENDPOINT\""
-    echo "}"
+    echo "endpoint             = \"$OSS_ENDPOINT\""
+    echo "tablestore_endpoint  = \"$OTS_ENDPOINT\""
   } > "$BACKEND_FILE"
-  echo "backend config: $(basename "$BACKEND_FILE") (tests/state-lock/backend-mock.hcl + mock endpoint; temporary file, removed on exit)"
-  export AWS_ACCESS_KEY_ID=test
-  export AWS_SECRET_ACCESS_KEY=test
+  echo "backend config: $(basename "$BACKEND_FILE") (tests/state-lock/backend-mock.hcl + mock endpoints; temporary file, removed on exit)"
+  export ALICLOUD_ACCESS_KEY=test
+  export ALICLOUD_SECRET_KEY=test
+  BACKEND_FILE_WIN=$(winpath "$BACKEND_FILE")
 }
+
+STUB_LOG_LOCAL=${OTS_STUB_LOG_LOCAL:-${TMPDIR:-/tmp}/ots-stub-requests-$$.log}

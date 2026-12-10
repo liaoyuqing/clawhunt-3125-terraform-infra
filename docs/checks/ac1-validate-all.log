@@ -9,12 +9,8 @@
 # the loop, so nothing is inherited from an earlier init.
 # Each directory gets "init -backend=false" (validate needs the provider schema,
 # not the state bucket) and then "validate". The environments therefore prove the
-# module wiring and the provider schema; the s3 backend itself is proven
-# separately in docs/checks/ac1-init-validate.log, where init runs with a real
-# -backend-config and no -backend=false.
-#
-# Provider install used a registry-protocol network mirror (docs/terraformrc.mirror.example,
-# Option A) because this network times out on the provider release download.
+# module wiring and the provider schema; the oss backend itself is proven by
+# ac1-init-validate.log and ac2-lock-conflict-ots.log.
 
 terraform=Terraform v1.9.8
 
@@ -32,4 +28,4 @@ terraform=Terraform v1.9.8
 [OK  ] bootstrap - Success! The configuration is valid.
 
 validated=12 failed=0
-EXIT=0
+SCRIPT_EXIT=0

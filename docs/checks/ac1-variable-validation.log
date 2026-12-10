@@ -90,4 +90,4 @@ env=dev (plan runs in a throwaway copy of envs/dev) terraform=Terraform v1.9.8
         │ var.env is "dev"
 
 passed=12 failed=0
-EXIT=0
+SCRIPT_EXIT=0

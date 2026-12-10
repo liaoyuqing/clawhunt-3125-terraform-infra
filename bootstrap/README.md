@@ -21,7 +21,7 @@ terraform output -raw backend_config_file > ../secrets/dev.backend.hcl
 
 The last line writes the `-backend-config` file for `envs/dev` **outside** the
 repository (`../secrets/` is git-ignored). `envs/<env>/backend.tf` stays an empty
-`backend "s3" {}` block, so no bucket name or endpoint is ever committed. Then:
+`backend "oss" {}` block, so no bucket name or endpoint is ever committed. Then:
 
 ```bash
 make init ENV=dev BACKEND_CONFIG=../secrets/dev.backend.hcl
@@ -33,9 +33,8 @@ Buckets are globally unique: append an account-specific suffix to
 
 ## Note on the lock table
 
-The `s3` backend locks through the DynamoDB protocol (`PutItem` with a
-`attribute_not_exists(LockID)` condition). The Table Store table above has the
-matching key schema, but Table Store does not expose a DynamoDB-compatible
-endpoint, so the lock only works against an endpoint that speaks that protocol.
-See section 6.2 and section 11 of the repository README for the two supported
-choices.
+The `oss` backend locks through Table Store itself: `PutRow` with
+`Condition.row_existence = EXPECT_NOT_EXIST` on a row whose id is the state path, and
+`DeleteRow` when the command exits. The table above is exactly what it writes to -
+primary key `LockID` (STRING), no TTL, one version - so `tablestore_endpoint` plus
+`tablestore_table` in the backend configuration is all the wiring the lock needs.

@@ -31,6 +31,9 @@ backend.hcl
 !backend-config.example.hcl
 !backend-mock.hcl
 
+# Local run artifacts of the offline checks.
+ots_stub_requests.log
+
 # Editor and OS noise.
 .idea/
 .vscode/

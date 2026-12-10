@@ -1,9 +1,11 @@
 # Local S3 / DynamoDB compatible services for tests/state-lock/run-offline.sh.
 #
-# The environments use the OSS backend with a Table Store lock table. moto speaks
-# the same conditional-write locking protocol, so the two-terminal conflict can be
-# reproduced without a cloud account. docker compose up -d --wait starts it;
-# run-offline.sh also accepts a plain `python -m moto.server` when docker is absent.
+# The environments use the OSS backend, where the state object lives in object
+# storage and the lock row lives in Table Store. moto stands in for the object
+# storage only; the lock table is served by tests/state-lock/ots_stub.py, which
+# speaks the Table Store protocol. docker compose up -d --wait starts moto;
+# run-offline.sh also accepts a plain `python -m moto.server` when docker is absent
+# or when the image cannot be pulled.
 services:
   moto:
     image: motoserver/moto:latest

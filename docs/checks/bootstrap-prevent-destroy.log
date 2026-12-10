@@ -4,10 +4,10 @@
 #
 #   $ grep -n prevent_destroy bootstrap/*.tf
 #
-# Four resources carry the setting - the state bucket, its ACL and the lock
-# instance and table - so a destroy plan stops before deleting the bucket that
-# holds every environment's state. The first match below is the comment on line
-# 18; lines 45, 55, 70 and 87 are the four "prevent_destroy = true" lines.
+# Four resources carry the setting - the state bucket, its ACL, the lock instance
+# and the lock table - so a destroy plan stops before deleting the bucket that
+# holds every environment state. The first match below is the comment on line 18;
+# lines 45, 55, 70 and 87 are the four "prevent_destroy = true" lines.
 
 bootstrap/main.tf:18:# Both carry prevent_destroy, so a stray destroy plan stops before deleting the
 bootstrap/main.tf:45:    prevent_destroy = true

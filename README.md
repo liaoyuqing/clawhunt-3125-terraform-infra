@@ -11,7 +11,7 @@
 ```text
 .
 ├── Makefile                    # init / validate / plan / apply，按 ENV 切换环境
-├── docker-compose.yml          # 离线演示用的 S3 / DynamoDB 兼容服务（moto）
+├── docker-compose.yml          # 离线演示用的对象存储（moto，可选；没有 docker 时用 python）
 ├── envs/
 │   ├── dev/                    # main.tf  variables.tf  terraform.tfvars.example  backend.tf
 │   ├── test/
@@ -20,7 +20,7 @@
 │   ├── network/  security_group/  postgres/  redis/
 │   └── oss/      kms/            bastion/   compute/
 ├── bootstrap/                  # 一次性创建状态桶 + 锁表
-├── tests/state-lock/           # run-ac1-init-validate.sh / run-offline.sh：真后端 init 与锁冲突
+├── tests/state-lock/           # 真后端 init 与锁冲突：mock-env.sh / ots_stub.py / 两个运行脚本
 ├── scripts/                    # 变量校验、全量 validate、密钥扫描
 └── docs/                       # backend-config.example.hcl + checks/ 实测日志（见第 9 节）
 ```
@@ -36,7 +36,7 @@
 | alicloud provider | `required_providers` 精确锁定 `1.291.0` | 1.291.0 |
 | GNU Make | 任意版本（Windows 可用 ezwinports make 4.4.1） | 4.4.1 |
 | 云凭证 | 环境变量 `ALICLOUD_ACCESS_KEY` / `ALICLOUD_SECRET_KEY`，或挂载在运行机上的 RAM 角色 | 未在仓库中出现任何值 |
-| Docker + Compose（可选） | 只用于离线锁冲突演示；没有 docker 时脚本自动退回 python moto | 本机 docker 守护未启动，实测走 python 分支 |
+| Docker + Compose（可选） | 只用于离线演示里的对象存储；拉不到镜像或没有 docker 时自动退回 python moto | 本机 docker 守护在但拉不到镜像，实测走 python 分支 |
 
 只读校验（`validate`、`fmt`、变量校验）不需要云凭证：它们不访问任何云端 API。
 
@@ -60,8 +60,8 @@ terraform output -raw backend_config_file > ../secrets/dev.backend.hcl
 ```
 
 最后一行把后端配置写到仓库之外（`../secrets/`，已在 `.gitignore` 里排除 `backend.hcl`）。文件内容形如
-`docs/backend-config.example.hcl`：桶、`key`、`region`、S3 端点、锁表名；凭证不写进文件，由
-`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`（或 `AWS_PROFILE`）注入。
+`docs/backend-config.example.hcl`：桶、`prefix`、`region`、OSS 端点、表格存储端点与锁表名；凭证不写进文件，
+由 `ALICLOUD_ACCESS_KEY` / `ALICLOUD_SECRET_KEY`（或运行机上的 RAM 角色）注入。
 
 `prevent_destroy` 的作用：误写 `terraform destroy` 时 Terraform 在计划阶段就报错退出，
 状态桶和锁表不会被删除。四个资源都带这一行，可自查：
@@ -126,61 +126,74 @@ env must be one of dev, test or prod
 
 ## 6. 远程状态与并发锁
 
-### 6.1 为什么是原生 `s3` 后端
+### 6.1 为什么是原生 `oss` 后端
 
 `envs/<env>/backend.tf` 只有一行有效声明：
 
 ```hcl
 terraform {
-  backend "s3" {}
+  backend "oss" {}
 }
 ```
 
-`s3` 是 Terraform 自带的后端（内置在二进制里，不需要额外 provider 插件），它同时管两件事：
-状态文件读写走 S3 协议，并发锁走 DynamoDB 协议（`attribute_not_exists(LockID)` 条件写）。
-阿里云对象存储提供 S3 兼容 API，因此这一套后端可以直接指向对象存储的端点，命令、退出码、
-报错文案与在 AWS 上完全一致。选它而不是云厂商私有后端，是为了让「init / validate / 锁冲突」
-三条证据跑在同一条代码路径上：本地用 S3 + DynamoDB 兼容 mock 能真跑，客户账号里换成
-对象存储端点即可，中间不需要改后端类型。
+`oss` 是 Terraform 1.6 起自带的后端（编译在二进制里，不需要额外 provider 插件），一份声明
+同时落到两处阿里云原生服务：
+
+- **状态对象写进 OSS 桶**：每次写入产生一个新对象版本，桶的版本控制由 bootstrap 打开；
+- **并发锁写进表格存储 OTS 表**：一行一把锁，加锁是一次带条件的 `PutRow`
+  （`Condition.row_existence = EXPECT_NOT_EXIST`），释放时删除该行。
+
+这正好对应需求里的「对象存储状态桶 + 表格存储状态锁表」，中间没有协议转换，也不需要在
+`-lock=false` 与 CI 串行之间做取舍。
 
 ```bash
 terraform -chdir=envs/dev init -backend-config=../secrets/dev.backend.hcl
 ```
 
-### 6.2 三个值的来源与约束
+### 6.2 五个后端值的来源与约束
 
-- **桶与 key**：`bucket` 与 `key = "envs/<env>/terraform.tfstate"`，来自 bootstrap 的输出；
-- **端点**：`endpoints.s3` 指向对象存储域名。对象存储只接受 virtual-hosted 寻址，
-  所以 `use_path_style` 必须是 `false`（旧名 `force_path_style` 仍可用但会打印弃用警告），
-  写成 `true` 会被拒绝访问；
-- **锁**：`dynamodb_table`。Terraform 的 s3 后端只认 DynamoDB 协议的锁表；阿里云侧没有
-  DynamoDB 兼容端点，所以真实账号里这一项要么换成支持该协议的自建端点，要么用
-  `-lock=false` 并把并发交给 CI 串行（第 11 节列为已知限制）。锁表本身仍由 bootstrap 建好，
-  表结构（主键 `LockID`、字符串类型）与 DynamoDB 锁表一致。
+- **bucket / prefix**：来自 bootstrap 输出。锁与状态共用一份配置，最终对象 key 是
+  `<prefix>/terraform.tfstate`（本仓库用 `prefix = "envs/<env>"`）；
+- **endpoint**：OSS 访问域名，形如 `https://oss-<region>.aliyuncs.com`；
+- **tablestore_endpoint**：OTS 实例的访问域名，形如
+  `https://<instance>.<region>.ots.aliyuncs.com`，与 `tablestore_table` 一起决定锁表位置；
+- **tablestore_table**：锁表名，表结构由 bootstrap 建好（主键 `LockID`，字符串）；
+- **凭证**：`ALICLOUD_ACCESS_KEY` / `ALICLOUD_SECRET_KEY` 环境变量，或运行机上的 RAM 角色；
+  配置文件里没有任何密钥字段。
 
-并发写同一份状态时，后来者会拿到锁冲突而不是覆盖状态：
+并发写同一份状态时，后来者拿到的是锁冲突，而不是覆盖状态：
 
 ```text
 Error: Error acquiring the state lock
+
+Error message: invoking PutRow got an error:
+&tablestore.OtsError{Code:"OTSConditionCheckFailException",
+Message:"Conditional check failed.", RequestId:""}
 Lock Info:
-  ID:        52f55409-522c-b00f-4d60-defa6b92e19b
+  ID:        5d646c4b-468f-b935-9267-89cc717278d0
+  Path:      tfstate-demo/envs/dev/terraform.tfstate
   Operation: OperationTypeApply
   Who:       runner@runner
 ```
 
-离线一键复现（不需要云账号；有 docker 用 `docker-compose.yml`，没有则自动用 python moto）：
+离线一键复现（不需要云账号）：
 
 ```bash
-bash tests/state-lock/run-offline.sh        # 锁冲突
-bash tests/state-lock/run-ac1-init-validate.sh   # 真后端 init + validate
+bash tests/state-lock/run-offline.sh              # 两终端锁冲突
+bash tests/state-lock/run-ac1-init-validate.sh    # 真后端 init + validate
 ```
 
-两个脚本共用 `tests/state-lock/mock-env.sh`：它起 S3 + DynamoDB 兼容服务、建桶
-`tfstate-demo`（版本控制）与表 `tfstate-lock`，并把 `backend-mock.hcl` 与 mock 端点拼成
-一个 `-backend-config` 文件。锁冲突脚本让终端 A 在 apply 确认提示处持锁、终端 B
-`plan -lock-timeout=0s` 报锁冲突；init 脚本用同一个文件跑 `init` 与 `validate`。
-末行 `RESULT: PASS lock_conflict=true release_plan_exit=0` 为通过；完整输出见
-`docs/checks/ac2-lock-conflict-s3-backend.log` 与 `docs/checks/ac1-init-validate.log`。
+两个脚本共用 `tests/state-lock/mock-env.sh`，它准备两个本地服务并把 `backend-mock.hcl` 与
+两个端点拼成一个 `-backend-config` 文件：
+
+- **对象存储**：`moto`（S3 API）。有 docker 时用 `docker-compose.yml`，拉不到镜像或没有
+  docker 时退回 `python -m moto.server`。桶 `tfstate-demo` 建好并开启版本控制；
+- **锁表**：`tests/state-lock/ots_stub.py`，只用标准库实现的 OTS HTTP/protobuf 桩，
+  实现 `DescribeTable` / `GetRow` / `PutRow` / `DeleteRow` 与条件写语义。
+
+锁冲突脚本让终端 A 在 apply 确认提示处持锁、终端 B `plan -lock-timeout=0s` 报锁冲突，
+A 取消后第三次 plan 恢复。末行 `RESULT: PASS lock_conflict=true release_plan_exit=0` 为通过；
+完整输出见 `docs/checks/ac2-lock-conflict-ots.log` 与 `docs/checks/ac1-init-validate.log`。
 
 锁没有正常释放（进程被强杀、断网）时，按日志里的 `Lock Info` 处理：
 
@@ -244,17 +257,17 @@ make plan ENV=dev
 
 | 文件 | 内容 |
 | --- | --- |
-| `docs/checks/ac1-init-validate.log` | `envs/dev` 的 `init -backend-config=<mock>`（`Successfully configured the backend "s3"`）与 `validate`（`Success!`），退出码 0 |
+| `docs/checks/ac1-init-validate.log` | `envs/dev` 的 `init -backend-config=<mock>`（`Successfully configured the backend "oss"`）与 `validate`（`Success!`），退出码 0 |
 | `docs/checks/ac1-validate-all.log` | 8 个模块 + 3 个环境 + bootstrap 的 init/validate 全量结果 |
 | `docs/checks/ac1-variable-validation.log` | 变量校验正负例 12 条 |
-| `docs/checks/ac2-lock-conflict-s3-backend.log` | `run-offline.sh` 一键复现：A 持锁，B 报 `Error acquiring the state lock`，释放后 plan 恢复 |
+| `docs/checks/ac2-lock-conflict-ots.log` | `run-offline.sh` 一键复现：A 持锁，B 报 `Error acquiring the state lock` 与 `OTSConditionCheckFailException`，释放后 plan 恢复 |
 | `docs/checks/bootstrap-prevent-destroy.log` | `grep -n prevent_destroy bootstrap/*.tf`，4 处命中 |
 | `docs/checks/ac3-secrets.log` | AccessKey 扫描 0 命中 + `.gitignore` 命中项 |
 | `docs/checks/makefile.log` | `make help` / `validate` / `apply` 拒绝（缺 plan.out、plan 过期） |
 
-复跑方式见各日志首行的命令。两个用例都在 `tests/state-lock/`：`mock-env.sh` 起服务、建桶建表、
-拼后端配置文件，`run-lock-conflict.mjs` 负责两个终端的交互。init/validate 与锁冲突都走
-`envs/*/backend.tf` 声明的那个原生 `s3` 后端，只有端点指向 mock。
+复跑方式见各日志首行的命令。两个用例都在 `tests/state-lock/`：`mock-env.sh` 起本地对象存储与
+锁表桩、建桶、拼后端配置文件，`run-lock-conflict.mjs` 负责两个终端的交互。init/validate 与
+锁冲突都走 `envs/*/backend.tf` 声明的那个原生 `oss` 后端，只有两个端点指向本地服务。
 
 ## 10. 模块接口
 
@@ -264,10 +277,10 @@ make plan ENV=dev
 
 ## 11. 已知限制
 
-- 交付环境没有云账号，因此 `bootstrap` 与三套环境只做了 `init`（后端指向 mock）/ `validate` /
+- 交付环境没有云账号，因此 `bootstrap` 与三套环境只做了 `init`（后端指向本地服务）/ `validate` /
   变量校验，没有真正 `apply` 到云上；真实资源的创建要在客户账号里执行。
 - 仓库里没有任何桶名、端点或账号：真实值只在 `-backend-config` 文件里，首次使用按 bootstrap 输出生成。
-- 锁冲突与 init/validate 的证据都在本地 S3 + DynamoDB 兼容服务上跑出来（见第 9 节），
-  证明的是 Terraform 这一侧的命令、状态读写与加锁协议；不是对象存储上的实时截图。
-- s3 后端的锁依赖 DynamoDB 协议，阿里云侧没有该协议的托管端点：真实账号里锁需要替换端点或
-  用 CI 串行 + `-lock=false` 规避。这是选择原生 s3 后端换来的代价，写在正文第五节。
+- init/validate 与锁冲突的证据在本机服务上跑出来（见第 9 节）：对象存储用 moto 的 S3 API，
+  锁表用 `tests/state-lock/ots_stub.py` 的 OTS 协议桩。协议、请求、错误码与生产一致，
+  但不是在客户账号里对着真实 OSS / OTS 的截图。
+- OTS 桩只覆盖 oss 后端用到的那几个接口；换成真实实例时不需要改任何配置字段或命令。
