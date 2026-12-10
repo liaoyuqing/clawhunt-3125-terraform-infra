@@ -212,7 +212,6 @@ make plan ENV=dev
 | `docs/checks/ac1-validate-all.log` | 8 个模块 + 3 个环境 + bootstrap 的 init/validate 全量结果 |
 | `docs/checks/ac1-variable-validation.log` | 变量校验正负例 12 条 |
 | `docs/checks/lock-offline.log` | `run-offline.sh` 一键复现：A 持锁，B 报 `Error acquiring the state lock`，释放后 plan 恢复 |
-| `docs/checks/ac2-lock-conflict.log` | 同一用例的手工运行版本（先起 mock、再跑脚本） |
 | `docs/checks/bootstrap-prevent-destroy.log` | `grep -n prevent_destroy bootstrap/*.tf`，4 处命中 |
 | `docs/checks/ac3-secrets.log` | AccessKey 扫描 0 命中 + `.gitignore` 命中项 |
 | `docs/checks/makefile.log` | `make help` / `validate` / `apply` 拒绝（缺 plan.out、plan 过期） |

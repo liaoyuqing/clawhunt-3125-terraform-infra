@@ -56,4 +56,4 @@ with the lock error, terminal A cancels and releases, plan succeeds again. The
 last line is `RESULT: PASS ...`; the exit code is 0 only when the conflict was
 reproduced and the lock was released cleanly.
 
-A captured run is in `docs/checks/ac2-lock-conflict.log`.
+A captured run is in `docs/checks/lock-offline.log`.
