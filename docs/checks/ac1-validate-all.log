@@ -1,4 +1,4 @@
-# AC 1 (supporting) - init (no backend) and validate for every module, environment and bootstrap
+# AC 1 - init(no backend) + validate over 8 modules, 3 environments and bootstrap
 # $ bash scripts/validate-all.sh
 
 terraform=Terraform v1.9.8
@@ -17,5 +17,4 @@ terraform=Terraform v1.9.8
 [OK  ] bootstrap - Success! The configuration is valid.
 
 validated=12 failed=0
-
-# exit code: 0
+exit=0

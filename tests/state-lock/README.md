@@ -46,10 +46,10 @@ PY
 MOTO_ENDPOINT=$MOTO_ENDPOINT node tests/state-lock/run-lock-conflict.mjs
 ```
 
-The script copies `main.tf` into a temporary directory, writes a local `backend.hcl`
-(mock endpoint plus throwaway test credentials, never committed) and passes it with
-`-backend-config=backend.hcl`, mirroring how the environments consume
-`backend.hcl.example -> backend.hcl`.
+The script copies `main.tf` into a temporary directory, writes a throwaway
+`backend.hcl` (mock endpoint plus test credentials, never committed) and passes it with
+`-backend-config=backend.hcl`. The environments take the same settings from
+their own `backend.tf`; the file here is a throwaway copy for the mock only.
 
 The script prints five steps: init, terminal A takes the lock, terminal B fails
 with the lock error, terminal A cancels and releases, plan succeeds again. The

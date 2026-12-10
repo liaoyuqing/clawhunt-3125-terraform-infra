@@ -1,4 +1,4 @@
-# AC 1 (supporting) - input validation of envs/dev: one baseline plus one case per rule
+# AC 1 - variable validation, 1 baseline + 11 negative cases
 # $ bash scripts/check-variable-validation.sh dev
 
 env=dev (plan runs in a throwaway copy of envs/dev) terraform=Terraform v1.9.8
@@ -82,5 +82,4 @@ env=dev (plan runs in a throwaway copy of envs/dev) terraform=Terraform v1.9.8
         │ var.env is "dev"
 
 passed=12 failed=0
-
-# exit code: 0
+exit=0

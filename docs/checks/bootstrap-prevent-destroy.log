@@ -1,0 +1,8 @@
+# requirement: bootstrap resources set prevent_destroy
+# $ grep -n prevent_destroy bootstrap/*.tf
+bootstrap/main.tf:7:# Both carry prevent_destroy, so a stray destroy plan stops before deleting the
+bootstrap/main.tf:34:    prevent_destroy = true
+bootstrap/main.tf:44:    prevent_destroy = true
+bootstrap/main.tf:59:    prevent_destroy = true
+bootstrap/main.tf:76:    prevent_destroy = true
+exit=0

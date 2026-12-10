@@ -14,7 +14,7 @@ output "lock_table" {
 }
 
 output "backend_arguments" {
-  description = "Values for envs/<env>/backend.hcl."
+  description = "Values for the backend.tf block of envs/<env>."
   value = {
     bucket              = alicloud_oss_bucket.tfstate.bucket
     region              = var.region

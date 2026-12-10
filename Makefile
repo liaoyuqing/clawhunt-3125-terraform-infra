@@ -1,5 +1,5 @@
 # Terraform entrypoints for the three environments.
-#   make init ENV=dev      - download providers and configure the remote backend
+#   make init ENV=dev      - download providers and configure the OSS backend in backend.tf
 #   make plan ENV=dev      - write envs/dev/plan.out
 #   make apply ENV=dev     - apply envs/dev/plan.out (refused when plan.out is missing or stale)
 #   make init-offline ENV=dev - provider-only init, for validate/lint without cloud credentials
@@ -9,7 +9,6 @@
 ENV ?= dev
 TF ?= terraform
 TF_FLAGS ?= -no-color
-BACKEND_CONFIG ?= backend.hcl
 
 ENV_DIR := envs/$(ENV)
 PLAN_FILE := $(ENV_DIR)/plan.out
@@ -21,7 +20,7 @@ help:
 	@echo "Targets: init init-offline validate fmt plan apply output  (ENV=dev|test|prod)"
 
 init:
-	$(TF) -chdir=$(ENV_DIR) init $(TF_FLAGS) -input=false -backend-config=$(BACKEND_CONFIG)
+	$(TF) -chdir=$(ENV_DIR) init $(TF_FLAGS) -input=false
 
 init-offline:
 	$(TF) -chdir=$(ENV_DIR) init $(TF_FLAGS) -input=false -backend=false

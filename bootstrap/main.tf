@@ -6,7 +6,7 @@
 #
 # Both carry prevent_destroy, so a stray destroy plan stops before deleting the
 # state store. Run this once per environment from an account administrator, then
-# copy the outputs into envs/<env>/backend.hcl.
+# copy the outputs into the backend.tf block of envs/<env>.
 
 provider "alicloud" {
   region = var.region

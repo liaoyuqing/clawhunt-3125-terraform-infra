@@ -23,9 +23,6 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 
-# Backend configuration with account-specific bucket names.
-backend.hcl
-!backend.hcl.example
 
 # Editor and OS noise.
 .idea/

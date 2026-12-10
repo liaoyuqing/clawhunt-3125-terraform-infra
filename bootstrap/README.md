@@ -18,8 +18,9 @@ terraform apply bootstrap.out
 terraform output -json backend_arguments
 ```
 
-Copy the printed values into `envs/<env>/backend.hcl`, then initialise that
-environment with `make init ENV=<env>`.
+Copy the printed values into the `backend "oss" {}` block of
+`envs/<env>/backend.tf`, then initialise that environment with
+`make init ENV=<env>`.
 
 Buckets are globally unique: append an account-specific suffix to
 `state_bucket` if the name is already taken. The same applies to
