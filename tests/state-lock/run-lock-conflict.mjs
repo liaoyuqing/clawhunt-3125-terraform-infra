@@ -49,7 +49,7 @@ endpoints = {
   dynamodb = "${endpoint}"
 }
 `;
-writeFileSync(path.join(work, "backend.local.hcl"), backend);
+writeFileSync(path.join(work, "backend.hcl"), backend);
 
 function run(args) {
   const r = spawnSync(tf, args, { cwd: work, encoding: "utf8" });
@@ -65,7 +65,7 @@ async function waitFor(pred, ms, label) {
 }
 
 console.log("=== step 1: terraform init, object store + lock table");
-const init = run(["init", "-input=false", "-no-color", "-backend-config=backend.local.hcl"]);
+const init = run(["init", "-input=false", "-no-color", "-backend-config=backend.hcl"]);
 console.log(init.out.trim());
 if (init.code !== 0) {
   console.error("init failed");
