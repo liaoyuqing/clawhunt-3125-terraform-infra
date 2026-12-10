@@ -89,7 +89,7 @@ mock_backend_config() {
     echo "  dynamodb = \"$ENDPOINT\""
     echo "}"
   } > "$BACKEND_FILE"
-  echo "backend config: $BACKEND_FILE (tests/state-lock/backend-mock.hcl + mock endpoint)"
+  echo "backend config: $(basename "$BACKEND_FILE") (tests/state-lock/backend-mock.hcl + mock endpoint; temporary file, removed on exit)"
   export AWS_ACCESS_KEY_ID=test
   export AWS_SECRET_ACCESS_KEY=test
 }

@@ -15,7 +15,8 @@
 #   }
 # }
 #
-# Option B - filesystem mirror, used for the evidence logs in docs/checks/.
+# Option B - filesystem mirror, for machines that cannot reach the mirror host at
+# all. The evidence logs in docs/checks/ were produced with Option A.
 # Terraform reads a directory laid out as
 #   <path>/registry.terraform.io/aliyun/alicloud/<version>/<os>_<arch>/terraform-provider-alicloud_v<version>
 # and prints a warning that it had to calculate lock-file checksums locally

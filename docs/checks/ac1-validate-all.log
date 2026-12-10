@@ -13,8 +13,8 @@
 # separately in docs/checks/ac1-init-validate.log, where init runs with a real
 # -backend-config and no -backend=false.
 #
-# Provider install used a local filesystem mirror (docs/terraformrc.mirror.example)
-# because this network times out on the provider release download.
+# Provider install used a registry-protocol network mirror (docs/terraformrc.mirror.example,
+# Option A) because this network times out on the provider release download.
 
 terraform=Terraform v1.9.8
 

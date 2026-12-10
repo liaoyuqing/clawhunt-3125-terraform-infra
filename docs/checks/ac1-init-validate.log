@@ -14,21 +14,22 @@
 # -backend=false anywhere in this log.
 #
 # Provider note: this network reaches registry.terraform.io metadata but times out
-# downloading the provider release from github.com, so the run used a local
-# filesystem mirror of the same signed aliyun/alicloud 1.291.0 package
-# (see docs/terraformrc.mirror.example). Terraform therefore reports the provider
-# as installed "unauthenticated" and prints the lock-file warning below; both are
-# artifacts of the mirror, not of the configuration.
+# downloading the provider release from github.com, so init used a registry-protocol
+# network mirror of the same package (TF_CLI_CONFIG_FILE pointing at the sample in
+# docs/terraformrc.mirror.example, Option A). Terraform reports the install as
+# "verified checksum" and still warns that the freshly created lock file only
+# carries windows_amd64 checksums - that warning is about other platforms.
 #
-# The temporary file name in the command line is printed by mock-env.sh.
+# The -backend-config file in the command line is a temporary file created by
+# mock-env.sh and removed when the script exits.
 
 mode=python (python -m moto.server); docker daemon not available
 waiting for the mock endpoint on port 5000 ...
 seeding bucket tfstate-demo (versioning on) and table tfstate-lock ...
 seed ok
-backend config: /tmp/tmp.prvNZYK368 (tests/state-lock/backend-mock.hcl + mock endpoint)
+backend config: tmp.yzynS2diT9 (tests/state-lock/backend-mock.hcl + mock endpoint; temporary file, removed on exit)
 
-$ /e/tf3125/bin/terraform.exe -chdir=envs/dev init -input=false -no-color -backend-config=/tmp/tmp.prvNZYK368
+$ terraform -chdir=envs/dev init -input=false -no-color -backend-config=/tmp/tmp.yzynS2diT9
 Initializing the backend...
 
 Successfully configured the backend "s3"! Terraform will automatically
@@ -45,7 +46,7 @@ Initializing modules...
 Initializing provider plugins...
 - Finding aliyun/alicloud versions matching "1.291.0"...
 - Installing aliyun/alicloud v1.291.0...
-- Installed aliyun/alicloud v1.291.0 (unauthenticated)
+- Installed aliyun/alicloud v1.291.0 (verified checksum)
 Terraform has created a lock file .terraform.lock.hcl to record the provider
 selections it made above. Include this file in your version control repository
 so that Terraform can guarantee to make the same selections by default when
@@ -76,7 +77,7 @@ rerun this command to reinitialize your working directory. If you forget, other
 commands will detect it and remind you to do so if necessary.
 exit_code=0
 
-$ /e/tf3125/bin/terraform.exe -chdir=envs/dev validate -no-color
+$ terraform -chdir=envs/dev validate -no-color
 Success! The configuration is valid.
 
 exit_code=0

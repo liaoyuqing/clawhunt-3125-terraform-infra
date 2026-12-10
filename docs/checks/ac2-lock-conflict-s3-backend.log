@@ -11,16 +11,17 @@
 # backend declared by envs/dev/backend.tf. Nothing is re-declared inline, so this
 # is the same code path as the delivery configuration.
 #
-# The runner host name and login are machine-specific; run-offline.sh prints the
-# "Who:" line as runner@runner. Every other line is verbatim.
+# The -backend-config file is a temporary file created by mock-env.sh and removed
+# on exit. The runner host name and login are machine-specific; run-offline.sh
+# prints the "Who:" line as runner@runner. Every other line is verbatim.
 
 mode=python (python -m moto.server); docker daemon not available
 waiting for the mock endpoint on port 5000 ...
 seeding bucket tfstate-demo (versioning on) and table tfstate-lock ...
 seed ok
-backend config: /tmp/tmp.rnvsYVL3Om (tests/state-lock/backend-mock.hcl + mock endpoint)
+backend config: tmp.ZYZ5vBC5IB (tests/state-lock/backend-mock.hcl + mock endpoint; temporary file, removed on exit)
 
-backend config: E:/Temp/tmp.rnvsYVL3Om
+backend config: tmp.ZYZ5vBC5IB (temporary file, same one passed to init)
 === step 1: terraform init, object store + lock table
 Initializing the backend...
 
@@ -47,15 +48,15 @@ Error: Error acquiring the state lock
 
 Error message: operation error DynamoDB: PutItem, https response error
 StatusCode: 400, RequestID:
-UQ9yx7QKTRKWHVManGAtvt67izkWU05UssUv59TcmcbOMlNoaNiL,
+59HqlG2kZJMd2yNwZD3WsCapzqltrzyg2am4b4DQ8VpqnF6kPbsI,
 ConditionalCheckFailedException: The conditional request failed
 Lock Info:
-  ID:        ee661153-d72e-fae1-248d-56d59c6cd408
+  ID:        52f55409-522c-b00f-4d60-defa6b92e19b
   Path:      tfstate-demo/envs/dev/terraform.tfstate
   Operation: OperationTypeApply
   Who:       runner@runner
   Version:   1.9.8
-  Created:   2026-12-10 22:07:29.4891669 +0000 UTC
+  Created:   2026-12-10 22:18:48.0961369 +0000 UTC
   Info:      
 
 

@@ -1,7 +1,8 @@
 # Makefile entrypoints and the apply guard
 #
 # Machine: Windows 11, Git Bash 5.3.9 (MINGW64), GNU Make 4.4.1,
-# Terraform v1.9.8 windows_amd64 (path shortened to the tools directory).
+# Terraform v1.9.8 windows_amd64 (both resolved from PATH; the binary is
+# outside the repository, provenance in docs/checks/terraform-binary.log).
 #
 # init and plan require BACKEND_CONFIG; without it the target refuses instead of
 # silently writing a local state file. apply only ever consumes plan.out.
@@ -11,8 +12,129 @@ Targets: init init-offline validate fmt plan apply output  (ENV=dev|test|prod)
 init/plan need BACKEND_CONFIG=<file>, see docs/backend-config.example.hcl
 exit=0
 
+$ make validate ENV=dev
+terraform -chdir=envs/dev init -no-color -input=false -backend=false
+Initializing modules...
+- bastion in ..\..\modules\bastion
+- compute in ..\..\modules\compute
+- kms in ..\..\modules\kms
+- network in ..\..\modules\network
+- oss in ..\..\modules\oss
+- postgres in ..\..\modules\postgres
+- redis in ..\..\modules\redis
+- security_group in ..\..\modules\security_group
+Initializing provider plugins...
+- Finding aliyun/alicloud versions matching "1.291.0"...
+- Installing aliyun/alicloud v1.291.0...
+- Installed aliyun/alicloud v1.291.0 (verified checksum)
+Terraform has created a lock file .terraform.lock.hcl to record the provider
+selections it made above. Include this file in your version control repository
+so that Terraform can guarantee to make the same selections by default when
+you run "terraform init" in the future.
+
+
+Warning: Incomplete lock file information for providers
+
+Due to your customized provider installation methods, Terraform was forced to
+calculate lock file checksums locally for the following providers:
+  - aliyun/alicloud
+
+The current .terraform.lock.hcl file only includes checksums for
+windows_amd64, so Terraform running on another platform will fail to install
+these providers.
+
+To calculate additional checksums for another platform, run:
+  terraform providers lock -platform=linux_amd64
+(where linux_amd64 is the platform to generate)
+Terraform has been successfully initialized!
+
+You may now begin working with Terraform. Try running "terraform plan" to see
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+terraform -chdir=envs/dev validate -no-color
+Success! The configuration is valid.
+
+exit=0
+
 $ make fmt
-E:/tf3125/bin/terraform.exe fmt -no-color -recursive -check -diff
+terraform fmt -no-color -recursive -check -diff
+exit=0
+
+$ make apply ENV=dev   (no plan.out)
+apply refused: envs/dev/plan.out is missing.
+Run: make plan ENV=dev
+exit=2
+
+$ touch -d 2020-01-01 envs/dev/plan.out; make apply ENV=dev   (plan.out older than envs/dev/main.tf)
+apply refused: envs/dev/plan.out is older than the newest .tf/.tfvars change in envs/dev.
+Run: make plan ENV=dev
+exit=2
+
+$ make init ENV=dev   (no BACKEND_CONFIG)
+init refused: BACKEND_CONFIG is empty.
+Run: make init ENV=dev BACKEND_CONFIG=../secrets/dev.backend.hcl
+exit=2
+
+$ make init ENV=dev BACKEND_CONFIG=../secrets/dev.backend.hcl   (no such file: refused by terraform)
+$ make help
+Targets: init init-offline validate fmt plan apply output  (ENV=dev|test|prod)
+init/plan need BACKEND_CONFIG=<file>, see docs/backend-config.example.hcl
+exit=0
+
+$ make validate ENV=dev
+terraform -chdir=envs/dev init -no-color -input=false -backend=false
+Initializing modules...
+- bastion in ..\..\modules\bastion
+- compute in ..\..\modules\compute
+- kms in ..\..\modules\kms
+- network in ..\..\modules\network
+- oss in ..\..\modules\oss
+- postgres in ..\..\modules\postgres
+- redis in ..\..\modules\redis
+- security_group in ..\..\modules\security_group
+Initializing provider plugins...
+- Finding aliyun/alicloud versions matching "1.291.0"...
+- Installing aliyun/alicloud v1.291.0...
+- Installed aliyun/alicloud v1.291.0 (verified checksum)
+Terraform has created a lock file .terraform.lock.hcl to record the provider
+selections it made above. Include this file in your version control repository
+so that Terraform can guarantee to make the same selections by default when
+you run "terraform init" in the future.
+
+
+Warning: Incomplete lock file information for providers
+
+Due to your customized provider installation methods, Terraform was forced to
+calculate lock file checksums locally for the following providers:
+  - aliyun/alicloud
+
+The current .terraform.lock.hcl file only includes checksums for
+windows_amd64, so Terraform running on another platform will fail to install
+these providers.
+
+To calculate additional checksums for another platform, run:
+  terraform providers lock -platform=linux_amd64
+(where linux_amd64 is the platform to generate)
+Terraform has been successfully initialized!
+
+You may now begin working with Terraform. Try running "terraform plan" to see
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+terraform -chdir=envs/dev validate -no-color
+Success! The configuration is valid.
+
+exit=0
+
+$ make fmt
+terraform fmt -no-color -recursive -check -diff
 exit=0
 
 $ make apply ENV=dev   (no plan.out)
@@ -21,7 +143,7 @@ Run: make plan ENV=dev
 make: *** [Makefile:53: apply] Error 1
 exit=2
 
-$ make apply ENV=dev   (plan.out older than envs/dev/main.tf)
+$ touch -d 2020-01-01 envs/dev/plan.out; make apply ENV=dev   (plan.out older than envs/dev/main.tf)
 apply refused: envs/dev/plan.out is older than the newest .tf/.tfvars change in envs/dev.
 Run: make plan ENV=dev
 make: *** [Makefile:61: envs/dev/plan.out] Error 1
@@ -31,4 +153,15 @@ $ make init ENV=dev   (no BACKEND_CONFIG)
 init refused: BACKEND_CONFIG is empty.
 Run: make init ENV=dev BACKEND_CONFIG=../secrets/dev.backend.hcl
 make: *** [Makefile:32: init] Error 1
+exit=2
+
+$ make init ENV=dev BACKEND_CONFIG=../secrets/nonexistent.backend.hcl   (file missing)
+terraform -chdir=envs/dev init -no-color -input=false -backend-config=../secrets/nonexistent.backend.hcl
+Initializing the backend...
+Initializing modules...
+
+Error: Failed to read file
+
+The file "..\\secrets\\nonexistent.backend.hcl" could not be read.
+make: *** [Makefile:33: init] Error 1
 exit=2

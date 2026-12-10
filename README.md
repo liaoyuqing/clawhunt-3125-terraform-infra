@@ -163,7 +163,7 @@ terraform -chdir=envs/dev init -backend-config=../secrets/dev.backend.hcl
 ```text
 Error: Error acquiring the state lock
 Lock Info:
-  ID:        2eaf9a23-3eb8-b195-c2c5-1927dfa31a56
+  ID:        52f55409-522c-b00f-4d60-defa6b92e19b
   Operation: OperationTypeApply
   Who:       runner@runner
 ```

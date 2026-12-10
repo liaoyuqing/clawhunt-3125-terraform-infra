@@ -36,7 +36,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const work = mkdtempSync(path.join(tmpdir(), "tf-lock-"));
 
 copyFileSync(path.join(here, "main.tf"), path.join(work, "main.tf"));
-console.log(`backend config: ${backendConfig}`);
+console.log(`backend config: ${path.basename(backendConfig)} (temporary file, same one passed to init)`);
 
 function run(args) {
   const r = spawnSync(tf, args, { cwd: work, encoding: "utf8" });
