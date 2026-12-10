@@ -1,9 +1,0 @@
-# Copy to backend.hcl, fill in the values printed by:
-#   terraform -chdir=bootstrap output -raw backend_dev
-bucket = "msp-tfstate-dev"
-key    = "envs/dev/terraform.tfstate"
-region = "cn-shanghai"
-
-# Table Store lock table created by bootstrap/ (same name as lock_table).
-tablestore_endpoint = "https://msp-tfstate-dev-lock.cn-shanghai.ots.aliyuncs.com"
-tablestore_table    = "tfstate_lock_dev"
