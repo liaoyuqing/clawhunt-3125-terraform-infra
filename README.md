@@ -136,7 +136,7 @@ terraform {
 }
 ```
 
-`s3` 是 Terraform 自带的后端（1.6 起内置在二进制里，不需要额外 provider 插件），它同时管两件事：
+`s3` 是 Terraform 自带的后端（内置在二进制里，不需要额外 provider 插件），它同时管两件事：
 状态文件读写走 S3 协议，并发锁走 DynamoDB 协议（`attribute_not_exists(LockID)` 条件写）。
 阿里云对象存储提供 S3 兼容 API，因此这一套后端可以直接指向对象存储的端点，命令、退出码、
 报错文案与在 AWS 上完全一致。选它而不是云厂商私有后端，是为了让「init / validate / 锁冲突」

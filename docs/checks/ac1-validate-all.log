@@ -5,8 +5,8 @@
 #
 #   $ bash scripts/validate-all.sh
 #
-# Runs in a throwaway copy of the repository with .terraform and
-# .terraform.lock.hcl removed first, so nothing is inherited from an earlier init.
+# Every .terraform directory, .terraform.lock.hcl and plan.out is removed before
+# the loop, so nothing is inherited from an earlier init.
 # Each directory gets "init -backend=false" (validate needs the provider schema,
 # not the state bucket) and then "validate". The environments therefore prove the
 # module wiring and the provider schema; the s3 backend itself is proven
