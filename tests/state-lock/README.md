@@ -26,11 +26,12 @@ production ones; only the two endpoints differ.
 
 | File | Role |
 | --- | --- |
-| `mock-env.sh` | starts both services, seeds the bucket, builds the `-backend-config` file, exports dummy credentials |
-| `backend-mock.hcl` | the committed part of that config: bucket, prefix, region, lock table. No credentials, no address |
+| `mock-env.sh` | starts both services, seeds the bucket, generates the `-backend-config` file into the gitignored `tests/state-lock/.run/`, exports dummy credentials |
 | `ots_stub.py` | Table Store protocol stub: DescribeTable / GetRow / PutRow / DeleteRow with the conditional write the lock relies on |
 | `main.tf` | one-resource stack with an empty `backend "oss" {}` block |
 | `run-ac1-init-validate.sh` | `init -backend-config=<mock>` + `validate`, both must exit 0 |
+| `run-makefile-default-path.sh` | plain `make init/plan/apply ENV=dev` through the default `secrets/<env>.backend.hcl` |
+| `run-makefile-reconfigure.sh` | first init succeeds; after a backend config change init retries with `-reconfigure` |
 | `run-offline.sh` | the two-terminal lock conflict |
 | `run-lock-conflict.mjs` | the interactive part: A holds the lock at the apply prompt, B fails, A releases |
 
@@ -51,7 +52,8 @@ code is 0 only when the conflict was reproduced and the lock was released cleanl
 Captured runs: `docs/checks/ac1-init-validate.log`,
 `docs/checks/ac2-lock-conflict-ots.log`.
 
-The `-backend-config` file is generated into a temporary directory by `mock-env.sh`
-and deleted on exit, so no endpoint or credential is ever committed. The same file is
+The `-backend-config` file is generated at run time into the gitignored
+`tests/state-lock/.run/` directory and deleted on exit, so no runtime backend
+configuration, endpoint or credential is ever committed. The same file is
 passed to `init`, to terminal A and to terminal B - that is what makes the mock run
 the same code path as the environments.

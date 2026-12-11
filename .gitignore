@@ -30,9 +30,14 @@ secrets/
 backend.hcl
 *.backend.hcl
 !backend-config.example.hcl
-!backend-mock.hcl
+!docs/backend-config.example.hcl
 
-# Local run artifacts of the offline checks.
+# Local run artifacts of the offline checks (the mock backend config is
+# generated here at run time and never committed).
+tests/state-lock/.run/
+# A stale copy of the generated mock backend config must never be committed
+# either, wherever an older checkout left it.
+tests/state-lock/backend-mock.hcl
 ots_stub_requests.log
 
 # Editor and OS noise.

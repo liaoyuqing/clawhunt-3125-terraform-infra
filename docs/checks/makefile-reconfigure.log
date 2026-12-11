@@ -1,0 +1,117 @@
+# make init survives an existing backend state: first attempt, then -reconfigure
+#
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), GNU Make 4.4.1,
+# Terraform v1.9.8 windows_amd64 (both resolved from PATH; the binary is
+# outside the repository, provenance in docs/checks/terraform-binary.log).
+#
+#   $ bash tests/state-lock/run-makefile-reconfigure.sh
+#
+# Three steps: (1) fresh directory, plain "make init ENV=dev" succeeds; (2) the
+# backend config prefix changes while envs/dev/.terraform still points at the old
+# backend, so terraform refuses with the reconfiguration wording and the recipe
+# retries the same command once with -reconfigure; (3) "make plan ENV=dev" still
+# works. Backend config is generated into tests/state-lock/.run/ (gitignored); the
+# local mocks are moto (object store) and tests/state-lock/ots_stub.py (lock table).
+# Provider: pinned aliyun/alicloud 1.291.0 from the local plugin cache
+# (TF_PLUGIN_CACHE_DIR), so the recipe's own -reconfigure retry is what is tested.
+#
+# Re-run for round 4 on 2026-12-11.
+mode=python (python -m moto.server for the object store)
+waiting for the object store on port 5000 and the lock-table stub on port 5100 ...
+seeding bucket tfstate-demo (versioning on) ...
+seed ok
+backend config: tests/state-lock/.run/backend-mock.hcl (generated at run time by mock-env.sh; gitignored, removed on exit)
+
+=== 1. fresh working directory: first init succeeds
+backend config already present: secrets/dev.backend.hcl
+init attempt 1: terraform -chdir=envs/dev init -input=false -backend-config=secrets/dev.backend.hcl
+Initializing the backend...
+
+Successfully configured the backend "oss"! Terraform will automatically
+use this backend unless the backend configuration changes.
+Initializing modules...
+- bastion in ..\..\modules\bastion
+- compute in ..\..\modules\compute
+- kms in ..\..\modules\kms
+- network in ..\..\modules\network
+- oss in ..\..\modules\oss
+- postgres in ..\..\modules\postgres
+- redis in ..\..\modules\redis
+- security_group in ..\..\modules\security_group
+Initializing provider plugins...
+- Finding aliyun/alicloud versions matching "1.291.0"...
+- Installing aliyun/alicloud v1.291.0...
+- Installed aliyun/alicloud v1.291.0 (signed by a HashiCorp partner, key ID 47422B4AA9FA381B)
+Partner and community providers are signed by their developers.
+If you'd like to know more about provider signing, you can read about it here:
+https://www.terraform.io/docs/cli/plugins/signing.html
+Terraform has created a lock file .terraform.lock.hcl to record the provider
+selections it made above. Include this file in your version control repository
+so that Terraform can guarantee to make the same selections by default when
+you run "terraform init" in the future.
+
+Terraform has been successfully initialized!
+init branch: first attempt succeeded (exit 0)
+exit_code=0
+
+=== 2. same working directory, backend config changed (prefix): -reconfigure branch
+3:prefix               = "envs/dev-reconfigured"
+backend config already present: secrets/dev.backend.hcl
+init attempt 1: terraform -chdir=envs/dev init -input=false -backend-config=secrets/dev.backend.hcl
+Initializing the backend...
+Initializing modules...
+
+Error: Backend configuration changed
+
+A change in the backend configuration has been detected, which may require
+migrating existing state.
+
+If you wish to attempt automatic migration of the state, use "terraform init
+-migrate-state".
+If you wish to store the current configuration with no changes to the state,
+use "terraform init -reconfigure".
+init branch: envs/dev/.terraform already points at a backend; retrying once with -reconfigure
+Initializing the backend...
+
+Successfully configured the backend "oss"! Terraform will automatically
+use this backend unless the backend configuration changes.
+Initializing modules...
+Initializing provider plugins...
+- Reusing previous version of aliyun/alicloud from the dependency lock file
+- Using previously-installed aliyun/alicloud v1.291.0
+
+Terraform has been successfully initialized!
+init branch: -reconfigure attempt finished with exit 0
+exit_code=0
+
+=== 3. plan still works after the reconfiguration (plan runs init first)
+backend config already present: secrets/dev.backend.hcl
+init attempt 1: terraform -chdir=envs/dev init -input=false -backend-config=secrets/dev.backend.hcl
+Initializing the backend...
+Initializing modules...
+Initializing provider plugins...
+- Reusing previous version of aliyun/alicloud from the dependency lock file
+- Using previously-installed aliyun/alicloud v1.291.0
+
+Terraform has been successfully initialized!
+init branch: first attempt succeeded (exit 0)
+terraform -chdir=envs/dev plan -no-color -input=false -lock-timeout=0s -out=plan.out
+
+Changes to Outputs:
+  + common_tags = {
+      + cost_center = "CC-1001"
+      + env         = "dev"
+      + environment = "dev"
+      + managed_by  = "terraform"
+      + owner_team  = "platform-infra"
+      + project     = "msp"
+    }
+  + name_prefix = "msp-dev"
+
+You can apply this plan to save these new output values to the Terraform
+state, without changing any real infrastructure.
+exit_code=0
+cleaned: secrets/, envs/dev/.terraform*, envs/dev/plan.out, envs/dev/terraform.tfvars
+
+RESULT: fresh=0 reconfigure=0 plan=0
+SCRIPT_EXIT=0

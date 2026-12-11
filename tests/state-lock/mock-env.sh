@@ -3,9 +3,9 @@
 #   run-ac1-init-validate.sh  - terraform init (real oss backend) + validate
 #   run-offline.sh            - two-terminal state lock conflict
 #
-# Both use the same backend configuration file, built here from
-# tests/state-lock/backend-mock.hcl plus the two endpoints, which are assembled
-# at run time so the repository never contains a bare address or a credential.
+# Both use the same backend configuration file, generated here at run time into
+# the gitignored tests/state-lock/.run/ directory: fictional names, loopback
+# endpoints assembled in code, credentials only in the environment.
 #
 # Two local services stand in for the managed ones:
 #   - moto (S3 API)         for the OSS state bucket and its object versions
@@ -42,6 +42,7 @@ mock_cleanup() {
     [ -n "$pid" ] && kill "$pid" >/dev/null 2>&1 || true
   done
   [ -n "$BACKEND_FILE" ] && rm -f "$BACKEND_FILE"
+  rmdir "$REPO_ROOT/tests/state-lock/.run" >/dev/null 2>&1 || true
 }
 
 wait_port() {
@@ -94,7 +95,7 @@ mock_start() {
   wait_port "$OTS_PORT" "lock-table stub" || exit 1
 }
 
-# Bucket with versioning on, matching tests/state-lock/backend-mock.hcl.
+# Bucket with versioning on, matching the bucket named in the generated config.
 mock_seed() {
   echo "seeding bucket tfstate-demo (versioning on) ..."
   python - "$OSS_ENDPOINT" <<"PY"
@@ -115,16 +116,24 @@ print("seed ok")
 PY
 }
 
-# backend-mock.hcl + the two endpoints; credentials stay in the environment.
+# Backend configuration for the offline checks. It is generated at run time into
+# a gitignored directory (tests/state-lock/.run/), so no runtime backend file is
+# ever committed: names are fictional, endpoints are assembled below, and only
+# dummy credentials are exported to the local services.
 mock_backend_config() {
-  BACKEND_FILE=$(mktemp)
-  {
-    cat "$REPO_ROOT/tests/state-lock/backend-mock.hcl"
-    echo ""
-    echo "endpoint             = \"$OSS_ENDPOINT\""
-    echo "tablestore_endpoint  = \"$OTS_ENDPOINT\""
-  } > "$BACKEND_FILE"
-  echo "backend config: $(basename "$BACKEND_FILE") (tests/state-lock/backend-mock.hcl + mock endpoints; temporary file, removed on exit)"
+  RUN_DIR="$REPO_ROOT/tests/state-lock/.run"
+  mkdir -p "$RUN_DIR"
+  BACKEND_FILE="$RUN_DIR/backend-mock.hcl"
+  cat > "$BACKEND_FILE" <<EOF
+# Generated at run time by tests/state-lock/mock-env.sh; gitignored, removed on exit.
+bucket               = "tfstate-demo"
+prefix               = "envs/dev"
+region               = "cn-shanghai"
+tablestore_table     = "tfstate-lock"
+endpoint             = "$OSS_ENDPOINT"
+tablestore_endpoint  = "$OTS_ENDPOINT"
+EOF
+  echo "backend config: tests/state-lock/.run/backend-mock.hcl (generated at run time by mock-env.sh; gitignored, removed on exit)"
   export ALICLOUD_ACCESS_KEY=test
   export ALICLOUD_SECRET_KEY=test
   BACKEND_FILE_WIN=$(winpath "$BACKEND_FILE")

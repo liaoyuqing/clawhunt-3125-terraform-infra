@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # AC 1 against the real backend block: envs/dev/backend.tf declares the native
 # "oss" backend, and this script initialises exactly that backend with a
-# -backend-config file (tests/state-lock/backend-mock.hcl + mock endpoints), then
+# -backend-config file generated at run time into tests/state-lock/.run/, then
 # runs validate.
 #
 #   bash tests/state-lock/run-ac1-init-validate.sh

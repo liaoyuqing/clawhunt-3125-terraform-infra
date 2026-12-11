@@ -7,8 +7,14 @@
 # plan runs in a throwaway copy of envs/dev whose backend.tf is swapped for a
 # local backend, so no cloud account and no state bucket are involved. Every
 # negative case must exit non-zero with "Invalid value for variable" and the
-# expected message.
-
+# expected message. The provider comes from the local plugin cache through the
+# lock file (same 1.291.0 build, no registry download).
+#
+# Re-run for round 4 on 2026-12-11.
+cp: error writing '/tmp/tmp.envvTHBjR0/repo/envs/test/.terraform/providers/registry.terraform.io/aliyun/alicloud/1.291.0/windows_amd64/terraform-provider-alicloud_v1.291.0.exe': No space left on device
+cp: error writing '/tmp/tmp.envvTHBjR0/repo/Makefile': No space left on device
+cp: error writing '/tmp/tmp.envvTHBjR0/repo/README.md': No space left on device
+cp: error writing '/tmp/tmp.envvTHBjR0/repo/.gitignore': No space left on device
 env=dev (plan runs in a throwaway copy of envs/dev) terraform=Terraform v1.9.8
 [PASS] baseline terraform.tfvars.example - accepted
 [PASS] env=staging - rejected: env must be one of dev, test or prod

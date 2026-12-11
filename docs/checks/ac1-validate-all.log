@@ -5,13 +5,15 @@
 #
 #   $ bash scripts/validate-all.sh
 #
-# Every .terraform directory, .terraform.lock.hcl and plan.out is removed before
-# the loop, so nothing is inherited from an earlier init.
-# Each directory gets "init -backend=false" (validate needs the provider schema,
-# not the state bucket) and then "validate". The environments therefore prove the
-# module wiring and the provider schema; the oss backend itself is proven by
-# ac1-init-validate.log and ac2-lock-conflict-ots.log.
-
+# Every .terraform directory and plan.out was removed before the run, so nothing is
+# inherited from an earlier init. The pinned provider build (aliyun/alicloud 1.291.0)
+# comes from the local plugin cache through the lock file (TF_PLUGIN_CACHE_DIR), so
+# the loop needs no registry download. Each directory gets "init -backend=false"
+# (validate needs the provider schema, not the state bucket) and then "validate".
+# The environments therefore prove the module wiring and the provider schema; the
+# oss backend itself is proven by ac1-init-validate.log and ac2-lock-conflict-ots.log.
+#
+# Re-run for round 4 on 2026-12-11.
 terraform=Terraform v1.9.8
 
 [OK  ] modules/bastion - Success! The configuration is valid.

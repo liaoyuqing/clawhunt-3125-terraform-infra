@@ -64,7 +64,22 @@ init: backend-config
 	  /*|[A-Za-z]:*) arg="$(BACKEND_CONFIG)" ;; \
 	  *) arg="../../$(BACKEND_CONFIG)" ;; \
 	esac; \
-	$(TF) -chdir=$(ENV_DIR) init $(TF_FLAGS) -input=false -backend-config="$$arg"
+	log="$$(mktemp)"; \
+	echo "init attempt 1: $(TF) -chdir=$(ENV_DIR) init -input=false -backend-config=$(BACKEND_CONFIG)"; \
+	$(TF) -chdir=$(ENV_DIR) init $(TF_FLAGS) -input=false -backend-config="$$arg" >"$$log" 2>&1; \
+	rc=$$?; cat "$$log"; \
+	if [ "$$rc" -eq 0 ]; then \
+	  echo "init branch: first attempt succeeded (exit 0)"; rm -f "$$log"; exit 0; \
+	fi; \
+	if grep -qE 'Backend initialization required|Backend configuration changed|backend configuration has changed|reconfiguration|already initialized' "$$log"; then \
+	  echo "init branch: $(ENV_DIR)/.terraform already points at a backend; retrying once with -reconfigure"; \
+	  $(TF) -chdir=$(ENV_DIR) init $(TF_FLAGS) -input=false -reconfigure -backend-config="$$arg"; \
+	  rc2=$$?; rm -f "$$log"; \
+	  echo "init branch: -reconfigure attempt finished with exit $$rc2"; \
+	  exit $$rc2; \
+	fi; \
+	echo "init branch: first attempt failed for an unrelated reason (exit $$rc), no retry"; \
+	rm -f "$$log"; exit $$rc
 
 init-offline:
 	$(TF) -chdir=$(ENV_DIR) init $(TF_FLAGS) -input=false -backend=false

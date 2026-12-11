@@ -91,6 +91,12 @@ make apply ENV=dev                                           # 只应用 envs/de
 并以非 0 退出，避免把没填的模板当成真实的桶名和端点去解析。填好之后（或者用 bootstrap 输出的
 `backend_config_file` 直接覆盖这个文件）再 init 即可；整个链路见 `docs/checks/makefile-default-path.log`。
 
+改过 `backend.tf` / 换过 `BACKEND_CONFIG`（换桶、改 `prefix`）后，`envs/<ENV>/.terraform/` 里还留着上一次的
+后端状态，Terraform 会拒绝直接 init。`make init` 先照常跑；输出命中 `Backend initialization required` /
+`Backend configuration changed` / `reconfiguration` / `already initialized` 时自动重试一次 `-reconfigure`，
+两条分支都打印出来（`docs/checks/makefile-reconfigure.log`）。要迁移而不是丢弃旧状态时，手动跑
+`terraform -chdir=envs/<ENV> init -migrate-state`。
+
 `apply` 强制走已保存的计划文件，两条保护规则：
 
 - `plan.out` 不存在时，`make apply` 直接打印 `apply refused` 并以非 0 退出，不会隐式重新 plan；
@@ -201,7 +207,8 @@ make lock-demo          # 两终端锁冲突，末行 RESULT: PASS lock_conflict
 `bash tests/state-lock/run-offline.sh` 的稳定入口；本机需要 `terraform` 与 `python`（moto），
 不需要云账号。provider 已由 init 缓存或走网络镜像（见第 2 节），演示过程不额外下载。
 
-两个脚本共用 `tests/state-lock/mock-env.sh`，它准备两个本地服务并把 `backend-mock.hcl` 与
+两个脚本共用 `tests/state-lock/mock-env.sh`，它准备两个本地服务，并在运行期把后端配置生成到
+`tests/state-lock/.run/`（已 gitignore）里，与
 两个端点拼成一个 `-backend-config` 文件：
 
 - **对象存储**：`moto`（S3 API）。有 docker 时用 `docker-compose.yml`，拉不到镜像或没有
@@ -285,6 +292,8 @@ make plan ENV=dev
 | `docs/checks/bootstrap-prevent-destroy.log` | `grep -n prevent_destroy bootstrap/*.tf`，4 处命中 |
 | `docs/checks/ac3-secrets.log` | AccessKey 扫描 0 命中 + `.gitignore` 命中项 |
 | `docs/checks/makefile.log` | `make help` / `validate` / `apply` 拒绝（缺 plan.out、plan 过期） |
+| `docs/checks/makefile-reconfigure.log` | 首次 init 走正常分支 exit 0；改 `prefix` 后 init 命中重配置提示，自动 `-reconfigure` 重试 exit 0；随后 `make plan` exit 0 |
+| `docs/checks/ac3-generated-backend-config.log` | `git ls-files` 里没有 `tests/state-lock/backend-mock.hcl`（0 命中），运行期配置生成在已 gitignore 的 `tests/state-lock/.run/` |
 
 复跑方式见各日志首行的命令。两个用例都在 `tests/state-lock/`：`mock-env.sh` 起本地对象存储与
 锁表桩、建桶、拼后端配置文件，`run-lock-conflict.mjs` 负责两个终端的交互。init/validate 与

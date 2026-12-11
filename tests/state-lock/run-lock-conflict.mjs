@@ -10,8 +10,8 @@
 //
 // Required:
 //   BACKEND_CONFIG  path to the -backend-config file handed to every terraform
-//                   command here (run-offline.sh builds it from
-//                   tests/state-lock/backend-mock.hcl plus the mock endpoints).
+//                   command here (run-offline.sh generates it at run time into
+//                   the gitignored tests/state-lock/.run/ directory).
 // Optional:
 //   TF              terraform binary (default: terraform)
 //   STUB_LOG        request log of the lock-table stub; when set, the script

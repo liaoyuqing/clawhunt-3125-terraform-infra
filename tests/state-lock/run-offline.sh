@@ -5,8 +5,8 @@
 #
 #   bash tests/state-lock/run-offline.sh
 #
-# The backend configuration is built from tests/state-lock/backend-mock.hcl plus
-# the mock endpoints, and that single file is what init, terminal A and terminal B
+# The backend configuration is generated into tests/state-lock/.run/ (gitignored),
+# and that single file is what init, terminal A and terminal B
 # all receive - the same native "oss" backend code path as envs/<env>.
 #
 # Object store: docker compose (docker-compose.yml) when the docker daemon is up,

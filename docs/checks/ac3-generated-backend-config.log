@@ -1,0 +1,45 @@
+# AC3 - the run-time backend configuration is generated, never committed
+#
+#   $ git ls-files | grep -i 'backend-mock'
+#   (no output; exit code 1 because nothing matches)
+#   $ git ls-files | grep -c 'tests/state-lock/backend-mock.hcl'
+#   0
+#
+# tests/state-lock/mock-env.sh writes its backend configuration to
+# tests/state-lock/.run/backend-mock.hcl at run time and removes it on exit.
+# .gitignore covers that directory, and it also covers the old committed path so a
+# stale copy cannot be re-added by accident; docs/backend-config.example.hcl (the
+# template with REPLACE_ME values) is explicitly NOT ignored.
+#
+# Re-run for round 4 on 2026-12-11.
+$ git ls-files | grep -i backend-mock
+grep_exit_code=1
+
+$ git ls-files | grep -c tests/state-lock/backend-mock.hcl
+0
+grep_exit_code=1
+
+$ git ls-files tests/state-lock
+tests/state-lock/README.md
+tests/state-lock/main.tf
+tests/state-lock/mock-env.sh
+tests/state-lock/ots_stub.py
+tests/state-lock/run-ac1-init-validate.sh
+tests/state-lock/run-lock-conflict.mjs
+tests/state-lock/run-makefile-default-path.sh
+tests/state-lock/run-makefile-reconfigure.sh
+tests/state-lock/run-offline.sh
+
+$ git check-ignore -v tests/state-lock/.run/backend-mock.hcl
+.gitignore:37:tests/state-lock/.run/	tests/state-lock/.run/backend-mock.hcl
+exit_code=0
+
+$ git check-ignore -v tests/state-lock/backend-mock.hcl
+.gitignore:40:tests/state-lock/backend-mock.hcl	tests/state-lock/backend-mock.hcl
+exit_code=0
+
+$ git check-ignore -v docs/backend-config.example.hcl   # template: must stay tracked
+exit_code=1 (1 = not ignored)
+
+$ git ls-files docs/backend-config.example.hcl
+docs/backend-config.example.hcl
