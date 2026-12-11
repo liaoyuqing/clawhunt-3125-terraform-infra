@@ -17,6 +17,7 @@ DEFAULT_FILE="$DEFAULT_DIR/dev.backend.hcl"
 mock_start
 mock_seed
 mock_backend_config
+mock_lockfile
 
 echo ""
 echo "=== 1. default config missing: guidance from the template, then a clear refusal"
@@ -35,8 +36,8 @@ RC_INIT=$?
 echo "exit_code=$RC_INIT"
 
 echo ""
-echo "=== 3. local values: envs/dev/terraform.tfvars (git-ignored) from the example"
-cp "$REPO_ROOT/envs/dev/terraform.tfvars.example" "$REPO_ROOT/envs/dev/terraform.tfvars"
+echo "=== 3. local values: envs/dev/terraform.tfvars generated at run time (git-ignored)"
+mock_write_tfvars
 echo ""
 echo "=== 4. make plan ENV=dev (the plan target initialises the backend first)"
 ( cd "$REPO_ROOT" && make plan ENV=dev )

@@ -18,6 +18,7 @@ trap mock_cleanup EXIT
 mock_start
 mock_seed
 mock_backend_config
+mock_lockfile
 
 TF_BIN=${TF:-terraform}
 

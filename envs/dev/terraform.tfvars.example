@@ -1,13 +1,15 @@
-# Copy to terraform.tfvars (git-ignored) and adjust.
+# Copy to terraform.tfvars (git-ignored) and replace every REPLACE_ME with the
+# real value of this environment. This *.example file is the only tracked copy;
+# terraform.tfvars itself never enters the repository.
 
-region         = "cn-shanghai"
-project_prefix = "msp"
-env            = "dev"
-state_bucket   = "msp-tfstate-dev"
-lock_table     = "tfstate_lock_dev"
+region         = "REPLACE_ME-region"        # for example cn-shanghai
+project_prefix = "REPLACE_ME-prefix"        # 2-20 lowercase chars, for example msp
+env            = "dev"                       # fixed by the directory: dev / test / prod
+state_bucket   = "REPLACE_ME-state-bucket"
+lock_table     = "REPLACE_ME-lock-table"
 
 tags = {
-  env         = "dev"
-  owner_team  = "platform-infra"
-  cost_center = "CC-1001"
+  env         = "dev"                       # must equal the env above
+  owner_team  = "REPLACE_ME-team"
+  cost_center = "REPLACE_ME-cost-center"
 }

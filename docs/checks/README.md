@@ -19,7 +19,7 @@ with the exact command that produced it, so a reviewer can re-run it.
 | `makefile.log` | `make help` / `-n ac1-demo` / `-n lock-demo` / `fmt` / `validate` / `apply` | demo targets wired; apply refuses without a fresh plan.out |
 | `makefile-default-path.log` | `bash tests/state-lock/run-makefile-default-path.sh` | default BACKEND_CONFIG path works: template guidance, refusal of unfilled values, then plain `make init/plan/apply ENV=dev` against the mock backend |
 | `makefile-reconfigure.log` | `bash tests/state-lock/run-makefile-reconfigure.sh` | fresh init exit 0; after a prefix change the init recipe detects the reconfiguration wording and retries once with `-reconfigure` (exit 0); `make plan` exit 0 afterwards |
-| `repo-hygiene.log` | `git ls-files`, `git check-ignore -v`, `grep -rnE` for credential assignments | the tracked set is the configuration skeleton only: no `.tfvars`, `*.tfstate`, plan, key or `.env` file is tracked, no credential assignment carries a value, and the `.gitignore` lines that keep them out are quoted verbatim |
+| `repo-hygiene.log` | `git ls-files`, `git check-ignore -v`, `git grep` for credential shapes and `bash scripts/check-secrets.sh` | the tracked set is the configuration skeleton only: no `.tfvars`, `*.tfstate`, plan, key or `.env` file is tracked; every tracked `*.tfvars.example` value is `REPLACE_ME`; `git grep` for AccessKey/token shapes returns 0 hits outside the scanner itself; `check-secrets.sh` reports `findings=0`; runtime backend configs are gitignored and appear in no commit |
 
 `run-offline.sh` prints the machine-specific runner name in the `Lock Info`
 block as `runner@runner`; everything else is verbatim output. The `-backend-config`

@@ -17,6 +17,8 @@ production ones; only the two endpoints differ.
 ## Prerequisites
 
 - `terraform` >= 1.6 on PATH (or point `TF` at the binary)
+- the provider build in a local plugin cache and `TF_PLUGIN_CACHE_DIR` pointing at it
+  (or a registry download, in which case `tests/state-lock/offline.lock.hcl` still pins the version)
 - `node` >= 18
 - `python` 3.8+; `moto[server]` and `boto3` only for the object store
   (`pip install "moto[server]" boto3`), the OTS stub needs no package at all
@@ -26,7 +28,8 @@ production ones; only the two endpoints differ.
 
 | File | Role |
 | --- | --- |
-| `mock-env.sh` | starts both services, seeds the bucket, generates the `-backend-config` file into the gitignored `tests/state-lock/.run/`, exports dummy credentials |
+| `mock-env.sh` | starts both services, seeds the bucket, generates the `-backend-config` file into the gitignored `tests/state-lock/.run/`, copies the provider lock fixture, writes the demo `terraform.tfvars`, exports dummy credentials |
+| `offline.lock.hcl` | test fixture pinning the provider build (aliyun/alicloud 1.291.0) that the local plugin cache serves; copied into the directory being initialised and removed again, so the offline checks need no registry download |
 | `ots_stub.py` | Table Store protocol stub: DescribeTable / GetRow / PutRow / DeleteRow with the conditional write the lock relies on |
 | `main.tf` | one-resource stack with an empty `backend "oss" {}` block |
 | `run-ac1-init-validate.sh` | `init -backend-config=<mock>` + `validate`, both must exit 0 |

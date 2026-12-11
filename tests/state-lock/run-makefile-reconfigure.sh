@@ -21,8 +21,8 @@ mock_backend_config
 
 mkdir -p "$DEFAULT_DIR"
 cp "$BACKEND_FILE" "$DEFAULT_FILE"
-cp "$REPO_ROOT/envs/dev/terraform.tfvars.example" "$REPO_ROOT/envs/dev/terraform.tfvars"
-rm -rf "$REPO_ROOT/envs/dev/.terraform" "$REPO_ROOT/envs/dev/.terraform.lock.hcl"
+mock_write_tfvars
+mock_lockfile
 
 echo ""
 echo "=== 1. fresh working directory: first init succeeds"

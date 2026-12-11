@@ -20,7 +20,21 @@ find "$WORK/repo" -name plan.out -delete 2>/dev/null
 ENV_DIR="$WORK/repo/envs/$ENV"
 # Swap the remote backend for a local one so plan runs without cloud credentials.
 printf 'terraform {\n  backend "local" {}\n}\n' > "$ENV_DIR/backend.tf"
-cp "$REPO_ROOT/envs/$ENV/terraform.tfvars.example" "$ENV_DIR/terraform.tfvars"
+# The tracked *.tfvars.example holds REPLACE_ME only; plan needs concrete values,
+# so the throwaway copy gets fictional demo values instead (nothing is uploaded).
+cat > "$ENV_DIR/terraform.tfvars" <<EOF
+region         = "cn-shanghai"
+project_prefix = "msp"
+env            = "$ENV"
+state_bucket   = "tfstate-demo"
+lock_table     = "tfstate_lock"
+
+tags = {
+  env         = "$ENV"
+  owner_team  = "demo"
+  cost_center = "CC-0000"
+}
+EOF
 
 echo "env=$ENV (plan runs in a throwaway copy of envs/$ENV) terraform=$($TF version | head -1)"
 if ! (cd "$ENV_DIR" && "$TF" init -input=false -no-color > /dev/null); then
@@ -55,7 +69,7 @@ run_case() {
 }
 
 # Baseline: the shipped example values must plan cleanly.
-run_case "baseline terraform.tfvars.example" ok ""
+run_case "baseline generated demo terraform.tfvars" ok ""
 
 # One case per rule, each straddling the boundary from the legal side.
 run_case "env=staging" err "env must be one of dev, test or prod" -var 'env=staging'

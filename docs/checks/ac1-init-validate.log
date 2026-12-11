@@ -11,17 +11,19 @@
 # tests/state-lock/.run/ (gitignored, removed on exit) and holds only non-sensitive
 # values (bucket, prefix, region, endpoint, tablestore_endpoint, tablestore_table):
 # the credentials are read from ALICLOUD_ACCESS_KEY / ALICLOUD_SECRET_KEY in the
-# environment (fake values for the local mock), never from a file or the repository.
+# environment (dummy values for the local mock), never from a file or the repository.
 # The run starts without envs/dev/.terraform, so this is a from-scratch backend init.
-# The pinned provider build is in the local plugin cache (TF_PLUGIN_CACHE_DIR,
-# same 1.291.0 build, no registry download); terraform reports which source it used.
+# The provider build is pinned by tests/state-lock/offline.lock.hcl, copied into
+# envs/dev for this run; with TF_PLUGIN_CACHE_DIR set, init reuses the same 1.291.0
+# build from the local cache and terraform reports the source it used.
 #
-# Re-run for round 4 on 2026-12-11.
+# Re-run for round 5 on 2026-12-11.
 mode=python (python -m moto.server for the object store)
 waiting for the object store on port 5000 and the lock-table stub on port 5100 ...
 seeding bucket tfstate-demo (versioning on) ...
 seed ok
 backend config: tests/state-lock/.run/backend-mock.hcl (generated at run time by mock-env.sh; gitignored, removed on exit)
+lock file: envs/dev/.terraform.lock.hcl from tests/state-lock/offline.lock.hcl (pins 1.291.0)
 
 $ terraform -chdir=envs/dev init -input=false -no-color -backend-config=<temporary file>
 Initializing the backend...
@@ -38,16 +40,8 @@ Initializing modules...
 - redis in ..\..\modules\redis
 - security_group in ..\..\modules\security_group
 Initializing provider plugins...
-- Finding aliyun/alicloud versions matching "1.291.0"...
-- Installing aliyun/alicloud v1.291.0...
-- Installed aliyun/alicloud v1.291.0 (signed by a HashiCorp partner, key ID 47422B4AA9FA381B)
-Partner and community providers are signed by their developers.
-If you'd like to know more about provider signing, you can read about it here:
-https://www.terraform.io/docs/cli/plugins/signing.html
-Terraform has created a lock file .terraform.lock.hcl to record the provider
-selections it made above. Include this file in your version control repository
-so that Terraform can guarantee to make the same selections by default when
-you run "terraform init" in the future.
+- Reusing previous version of aliyun/alicloud from the dependency lock file
+- Using aliyun/alicloud v1.291.0 from the shared cache directory
 
 Terraform has been successfully initialized!
 exit_code=0

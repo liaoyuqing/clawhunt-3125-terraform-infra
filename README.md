@@ -4,7 +4,8 @@
 以及把这一切串起来的 Makefile。本单只做到「骨架 + 接口 + 验证证据」，各模块的云资源在
 后续工单里逐个填进来，环境目录届时不需要改动。
 
-交付渠道为公开仓库；仓库内不含任何 AccessKey、账号口令或真实企业信息，示例值全部为虚构值。
+交付渠道为公开仓库；仓库内不含任何 AccessKey、账号口令或真实企业信息：模板文件里只有 `REPLACE_ME`
+占位值，真正取值由客户在自己的环境里填写，且 `terraform.tfvars` 本身不入库。
 
 ## 1. 目录结构
 
@@ -26,7 +27,7 @@
 ```
 
 每个 `envs/<env>/` 恰好四个文件：`main.tf`（terraform 块 + provider + locals + 八个模块调用 + outputs）、
-`variables.tf`、`terraform.tfvars.example`、`backend.tf`（空的后端声明，值由 `-backend-config` 传入）。
+`variables.tf`、`terraform.tfvars.example`（只有 `REPLACE_ME` 占位值）、`backend.tf`（空的后端声明，值由 `-backend-config` 传入）。
 
 ## 2. 前置条件
 
@@ -52,7 +53,7 @@
 
 ```bash
 cd bootstrap
-cp terraform.tfvars.example terraform.tfvars   # 改成本账号的桶名和实例名
+cp terraform.tfvars.example terraform.tfvars   # 把每个 REPLACE_ME 换成本账号的桶名和实例名
 terraform init
 terraform plan -out=bootstrap.out
 terraform apply bootstrap.out
@@ -122,6 +123,10 @@ make fmt                    # 检查格式，不写文件
 | `state_bucket` | string | 是 | 状态桶名，3-63 位小写字母/数字/连字符，首尾为字母或数字 |
 | `lock_table` | string | 是 | 锁表名，3-255 位字母/数字/下划线 |
 | `tags` | map(string) | 是 | 必须含非空的 `env`、`owner_team`、`cost_center` 三个键；`tags["env"]` 必须等于 `var.env` |
+
+`terraform.tfvars.example` 里除 `env` / `tags["env"]`（由目录名决定）外全部是 `REPLACE_ME`；
+`terraform.tfvars` 被 `.gitignore` 排除。离线演示脚本需要具体取值时，由 `tests/state-lock/mock-env.sh`
+在运行期生成 `envs/dev/terraform.tfvars`（同样被排除，退出时删除），仓库里始终只有占位模板。
 
 `state_bucket` / `lock_table` 与 `backend.tf` 里的名字保持一致；改桶名时两处一起改。
 
@@ -273,16 +278,23 @@ make plan ENV=dev
 ## 8. 凭证与仓库卫生
 
 - 凭证只从环境变量 `ALICLOUD_ACCESS_KEY` / `ALICLOUD_SECRET_KEY` 或 RAM 角色读取，
-  provider 块与后端配置文件里都没有 `access_key` / `secret_key` 字段；
+  provider 块与后端配置文件里都没有密钥字段；
   `-backend-config` 只带 bucket/prefix/region/endpoint 与锁表地址等非敏感值；
 - `.gitignore` 排除 `*.tfstate`、`*.tfstate.*`、`*.tfvars`、`.terraform/`、`plan.out`、`crash.log`，
   只放行 `*.tfvars.example`；
-- `bash scripts/check-secrets.sh` 扫描全仓库的 AccessKey / 令牌 / 私钥形态，命中即非 0 退出，可直接接进 CI。
+- `bash scripts/check-secrets.sh` 扫描全仓库的 AccessKey / 令牌 / 私钥形态，命中即非 0 退出，可直接接进 CI；
+  后端的 `backend.hcl` 只从 `docs/backend-config.example.hcl` 或 `bootstrap.output` 生成，运行期产物（`secrets/`、
+  `tests/state-lock/.run/`）都被 `.gitignore` 排除，从未进入过任何提交。
 - 这个仓库是评审用的公开骨架：`git ls-files` 的每一项都是配置骨架、模板或证据日志，
   没有任何 `*.tfvars`、`*.tfstate`、`plan.out`、私钥或 `.env` 入库；逐条命令与输出见
   `docs/checks/repo-hygiene.log`。变量名、模块目录和后端类型就是交付物本身，读者看得到；
-  客户账号 ID、真实桶名与实例名、AK/SK、状态文件与计划文件都不在仓库里，
-  `terraform.tfvars.example` 里的只是占位值。
+  客户账号 ID、真实桶名与实例名、AK/SK、状态文件与计划文件都不在仓库里。
+- 被排除的对象与证据：凭据（只在环境变量 / RAM 角色里）、状态文件（`*.tfstate*`）、计划（`plan.out`）、
+  变量文件（`*.tfvars`，只放行 `*.example`）、后端配置（`*.backend.hcl`、`secrets/`）与本地运行产物
+  （`tests/state-lock/.run/`）都在 `.gitignore` 内；`repo-hygiene.log` 记录 `git ls-files` 全量清单、
+  `git check-ignore -v` 与按凭据形态跑的 `git grep`，命中数为 0。
+- 变量名、模块划分、后端类型与校验规则属于本单交付规格，不是客户数据；仓库里唯一的取值来源是
+  模板占位符，读者无法从仓库反推客户账号、桶名或实例名。
 
 ## 9. 实测证据
 
@@ -299,6 +311,7 @@ make plan ENV=dev
 | `docs/checks/makefile.log` | `make help` / `validate` / `apply` 拒绝（缺 plan.out、plan 过期） |
 | `docs/checks/makefile-reconfigure.log` | 首次 init 走正常分支 exit 0；改 `prefix` 后 init 命中重配置提示，自动 `-reconfigure` 重试 exit 0；随后 `make plan` exit 0 |
 | `docs/checks/ac3-generated-backend-config.log` | `git ls-files` 里没有 `tests/state-lock/backend-mock.hcl`（0 命中），运行期配置生成在已 gitignore 的 `tests/state-lock/.run/` |
+| `docs/checks/repo-hygiene.log` | `git ls-files` 全量清单（84 个文件，无一为 tfvars/tfstate/plan/key/env）、`*.tfvars.example` 全为 `REPLACE_ME`、`check-secrets.sh` findings=0、凭据形态 `git grep` 0 命中 |
 
 复跑方式见各日志首行的命令。两个用例都在 `tests/state-lock/`：`mock-env.sh` 起本地对象存储与
 锁表桩、建桶、拼后端配置文件，`run-lock-conflict.mjs` 负责两个终端的交互。init/validate 与

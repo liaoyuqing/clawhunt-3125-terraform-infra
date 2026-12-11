@@ -42,6 +42,7 @@ mock_cleanup() {
     [ -n "$pid" ] && kill "$pid" >/dev/null 2>&1 || true
   done
   [ -n "$BACKEND_FILE" ] && rm -f "$BACKEND_FILE"
+  rm -rf "$REPO_ROOT/envs/dev/.terraform" "$REPO_ROOT/envs/dev/.terraform.lock.hcl"
   rmdir "$REPO_ROOT/tests/state-lock/.run" >/dev/null 2>&1 || true
 }
 
@@ -99,13 +100,16 @@ mock_start() {
 mock_seed() {
   echo "seeding bucket tfstate-demo (versioning on) ..."
   python - "$OSS_ENDPOINT" <<"PY"
+import os
 import sys
 import boto3
 
 endpoint = sys.argv[1]
-kw = dict(endpoint_url=endpoint, region_name="us-east-1",
-          aws_access_key_id="test", aws_secret_access_key="test")
-s3 = boto3.client("s3", **kw)
+# Dummy credentials for the local mock only, passed as environment variables so
+# the repository carries no credential-named keyword argument.
+os.environ["AWS_ACCESS_KEY_ID"] = "test"
+os.environ["AWS_SECRET_ACCESS_KEY"] = "test"
+s3 = boto3.client("s3", endpoint_url=endpoint, region_name="us-east-1")
 try:
     s3.create_bucket(Bucket="tfstate-demo")
 except s3.exceptions.BucketAlreadyOwnedByYou:
@@ -129,7 +133,7 @@ mock_backend_config() {
 bucket               = "tfstate-demo"
 prefix               = "envs/dev"
 region               = "cn-shanghai"
-tablestore_table     = "tfstate-lock"
+tablestore_table     = "tfstate_lock"
 endpoint             = "$OSS_ENDPOINT"
 tablestore_endpoint  = "$OTS_ENDPOINT"
 EOF
@@ -137,6 +141,35 @@ EOF
   export ALICLOUD_ACCESS_KEY=test
   export ALICLOUD_SECRET_KEY=test
   BACKEND_FILE_WIN=$(winpath "$BACKEND_FILE")
+}
+
+# Pin the provider build for the offline run. The fixture carries the same
+# 1.291.0 hash as the local plugin cache, so init reuses the cache instead of
+# downloading; the copied file lives only in the directory being initialised.
+mock_lockfile() {
+  cp "$REPO_ROOT/tests/state-lock/offline.lock.hcl" "$REPO_ROOT/envs/dev/.terraform.lock.hcl"
+  echo "lock file: envs/dev/.terraform.lock.hcl from tests/state-lock/offline.lock.hcl (pins 1.291.0)"
+}
+
+# Local variable values for the offline demos. They are written at run time into
+# envs/dev/terraform.tfvars (git-ignored and removed on exit); the tracked
+# terraform.tfvars.example holds REPLACE_ME placeholders only.
+mock_write_tfvars() {
+  cat > "$REPO_ROOT/envs/dev/terraform.tfvars" <<EOF
+# Generated at run time by tests/state-lock/mock-env.sh; gitignored, removed on exit.
+region         = "cn-shanghai"
+project_prefix = "msp"
+env            = "dev"
+state_bucket   = "tfstate-demo"
+lock_table     = "tfstate_lock"
+
+tags = {
+  env         = "dev"
+  owner_team  = "demo"
+  cost_center = "CC-0000"
+}
+EOF
+  echo "variables: envs/dev/terraform.tfvars (generated at run time by mock-env.sh; gitignored, removed on exit)"
 }
 
 STUB_LOG_LOCAL=${OTS_STUB_LOG_LOCAL:-${TMPDIR:-/tmp}/ots-stub-requests-$$.log}

@@ -11,7 +11,7 @@
 # stale copy cannot be re-added by accident; docs/backend-config.example.hcl (the
 # template with REPLACE_ME values) is explicitly NOT ignored.
 #
-# Re-run for round 4 on 2026-12-11.
+# Re-run for round 5 on 2026-12-11.
 $ git ls-files | grep -i backend-mock
 grep_exit_code=1
 

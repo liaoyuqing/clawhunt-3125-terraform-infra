@@ -15,7 +15,7 @@
 # (gitignored); credentials come from ALICLOUD_ACCESS_KEY / ALICLOUD_SECRET_KEY.
 # The Lock Info block is normalised to runner@runner (machine-specific who=).
 #
-# Re-run for round 4 on 2026-12-11.
+# Re-run for round 5 on 2026-12-11.
 mode=python (python -m moto.server for the object store)
 waiting for the object store on port 5000 and the lock-table stub on port 5100 ...
 seeding bucket tfstate-demo (versioning on) ...
@@ -43,12 +43,12 @@ Error message: invoking PutRow got an error:
 &tablestore.OtsError{Code:"OTSConditionCheckFailException",
 Message:"Conditional check failed.", RequestId:""}
 Lock Info:
-  ID:        0d47a24b-0349-fa88-bb46-fc9ac4937358
+  ID:        83670967-2005-af85-8e9e-b0f4b1c80098
   Path:      tfstate-demo/envs/dev/terraform.tfstate
   Operation: OperationTypeApply
   Who:       runner@runner
   Version:   1.9.8
-  Created:   2026-12-11 06:21:20.3563468 +0000 UTC
+  Created:   2026-12-11 10:03:23.1702034 +0000 UTC
   Info:      
 
 

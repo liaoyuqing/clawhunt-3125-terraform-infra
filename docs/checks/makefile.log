@@ -14,7 +14,7 @@
 # Backend config files hold non-sensitive values only; credentials come from
 # ALICLOUD_ACCESS_KEY / ALICLOUD_SECRET_KEY.
 #
-# Re-run for round 4 on 2026-12-11.
+# Re-run for round 5 on 2026-12-11.
 $ make help
 Targets: backend-config init init-offline validate fmt plan apply output ac1-demo lock-demo  (ENV=dev|test|prod)
 init/plan use BACKEND_CONFIG (default secrets/<env>.backend.hcl at the repository root; template docs/backend-config.example.hcl)
@@ -36,9 +36,17 @@ exit_code=0
 $ make validate ENV=dev
 terraform -chdir=envs/dev init -no-color -input=false -backend=false
 Initializing modules...
+- bastion in ..\..\modules\bastion
+- compute in ..\..\modules\compute
+- kms in ..\..\modules\kms
+- network in ..\..\modules\network
+- oss in ..\..\modules\oss
+- postgres in ..\..\modules\postgres
+- redis in ..\..\modules\redis
+- security_group in ..\..\modules\security_group
 Initializing provider plugins...
 - Reusing previous version of aliyun/alicloud from the dependency lock file
-- Using previously-installed aliyun/alicloud v1.291.0
+- Using aliyun/alicloud v1.291.0 from the shared cache directory
 
 Terraform has been successfully initialized!
 terraform -chdir=envs/dev validate -no-color
