@@ -1,0 +1,47 @@
+# Does the oss backend lock through Table Store (OTS)? Re-run of the discriminator.
+# Machine: Windows 11, Git Bash 5.3.9, Terraform v1.9.8.
+# A: -backend-config without tablestore_endpoint/tablestore_table; B: with the mock table.
+
+mode=python (python -m moto.server for the object store)
+waiting for the object store on port 5000 and the lock-table stub on port 5100 ...
+seeding bucket tfstate-demo (versioning on) ...
+seed ok
+
+=== A: no tablestore_* (state locking disabled) ===
+$ terraform -chdir=.../a init -input=false -no-color -backend-config=<temporary file>
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+exit_code=0
+$ terraform -chdir=.../a plan -input=false -no-color
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+Note: You didn't use the -out option to save this plan, so Terraform can't
+guarantee to take exactly these actions if you run "terraform apply" now.
+exit_code=0
+
+[stub] putrow requests so far = 0
+
+=== B: with tablestore_* (locking through the mock OTS table) ===
+$ terraform -chdir=.../b init -input=false -no-color -backend-config=<temporary file>
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+exit_code=0
+$ terraform -chdir=.../b plan -input=false -no-color
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+Note: You didn't use the -out option to save this plan, so Terraform can't
+guarantee to take exactly these actions if you run "terraform apply" now.
+exit_code=0
+
+[stub] putrow requests total = 1 (A=0, B=1)
+
+RESULT: putrow_A=0 putrow_total=1 locking_via_ots=true
+

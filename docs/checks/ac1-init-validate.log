@@ -1,36 +1,24 @@
 # AC1 - terraform init against the real backend block, then terraform validate
 #
-# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), Terraform v1.9.8 windows_amd64.
-# The binary comes from releases.hashicorp.com and its SHA256 was checked against
-# the published SHA256SUMS; it lives in a tools directory OUTSIDE this repository
-# (see docs/checks/terraform-binary.log).
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), Terraform v1.9.8 windows_amd64
+# (binary outside the repository; provenance in docs/checks/terraform-binary.log).
 #
 #   $ make ac1-demo ENV=dev
 #   # = bash tests/state-lock/run-ac1-init-validate.sh
 #
 # backend: envs/dev/backend.tf declares the native "oss" backend as an empty block.
-# The -backend-config file is generated at run time from
-# tests/state-lock/backend-mock.hcl plus the two mock endpoints (object store on a
-# local port, Table Store protocol stub on another); it is the SAME backend type
-# and the SAME command as production, only the endpoints differ. There is no
-# -backend=false anywhere in this log. Why "oss" is built into Terraform rather
-# than a registry plugin: docs/checks/ac1-oss-builtin.log.
+# The -backend-config file is built at run time from tests/state-lock/backend-mock.hcl
+# plus the mock endpoints. It contains only non-sensitive values (bucket, prefix,
+# region, endpoint, tablestore_endpoint, tablestore_table): the credentials are read
+# from ALICLOUD_ACCESS_KEY / ALICLOUD_SECRET_KEY in the environment (fake values for
+# the local mock), never from the file or the repository.
 #
-# Provider note: this network reaches registry.terraform.io metadata but times out
-# downloading the provider release from github.com, so init used a registry-protocol
-# network mirror of the same package (TF_CLI_CONFIG_FILE pointing at the sample in
-# docs/terraformrc.mirror.example, Option A). Terraform reports the install as
-# "verified checksum" and still warns that the freshly created lock file only
-# carries windows_amd64 checksums, which is why the lock file is git-ignored; CI
-# runs `terraform providers lock -platform=linux_amd64` to cover the other platforms.
-
-$ make ac1-demo ENV=dev
 bash tests/state-lock/run-ac1-init-validate.sh
 mode=python (python -m moto.server for the object store)
 waiting for the object store on port 5000 and the lock-table stub on port 5100 ...
 seeding bucket tfstate-demo (versioning on) ...
 seed ok
-backend config: tmp.JpQxlkfrws (tests/state-lock/backend-mock.hcl + mock endpoints; temporary file, removed on exit)
+backend config: tmp.ySghTwftbm (tests/state-lock/backend-mock.hcl + mock endpoints; temporary file, removed on exit)
 
 $ terraform -chdir=envs/dev init -input=false -no-color -backend-config=<temporary file>
 Initializing the backend...
@@ -86,5 +74,3 @@ Success! The configuration is valid.
 exit_code=0
 
 RESULT: init=0 validate=0
-
-SCRIPT_EXIT=0

@@ -1,0 +1,18 @@
+# AC1 support - the builtin oss backend is OTS-aware (symbols in the binary)
+#
+# Machine: Windows 11, Terraform v1.9.8 windows_amd64 (outside the repository).
+# The builtin oss backend has no plugin to inspect, so this scan looks for the
+# Table Store knobs and credential variables inside the terraform executable.
+# No credential value is printed, only the variable names.
+
+terraform binary: terraform.exe
+size_bytes=91104424
+tablestore_endpoint    at offset 0x3182219
+tablestore_table       at offset 0x3176f2b
+ALICLOUD_ACCESS_KEY    at offset 0x31821f3
+ALICLOUD_SECRET_KEY    at offset 0x3182206
+x-ots-accesskeyid      at offset 0x317b314
+aliyuncs.com           at offset 0x3177a6f
+
+RESULT: symbols_found=6/6 oss_backend_ots_aware=true
+

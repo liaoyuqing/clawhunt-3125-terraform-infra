@@ -1,4 +1,4 @@
-﻿# oss backend builtin evidence
+# oss backend builtin evidence
 # Machine: Windows 11, Git Bash 5.3.9 (MINGW64)
 # Workdir: a temporary directory whose only file is main.tf with backend "oss" {}
 #          and NO providers, no .terraform directory, no plugin cache entry.

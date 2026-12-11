@@ -258,7 +258,8 @@ make plan ENV=dev
 ## 8. 凭证与仓库卫生
 
 - 凭证只从环境变量 `ALICLOUD_ACCESS_KEY` / `ALICLOUD_SECRET_KEY` 或 RAM 角色读取，
-  provider 块里没有任何 `access_key` / `secret_key` 字段；
+  provider 块与后端配置文件里都没有 `access_key` / `secret_key` 字段；
+  `-backend-config` 只带 bucket/prefix/region/endpoint 与锁表地址等非敏感值；
 - `.gitignore` 排除 `*.tfstate`、`*.tfstate.*`、`*.tfvars`、`.terraform/`、`plan.out`、`crash.log`，
   只放行 `*.tfvars.example`；
 - `bash scripts/check-secrets.sh` 扫描全仓库的 AccessKey / 令牌 / 私钥形态，命中即非 0 退出，可直接接进 CI。
@@ -268,9 +269,11 @@ make plan ENV=dev
 | 文件 | 内容 |
 | --- | --- |
 | `docs/checks/ac1-init-validate.log` | `envs/dev` 的 `init -backend-config=<mock>`（`Successfully configured the backend "oss"`）与 `validate`（`Success!`），退出码 0 |
+| `docs/checks/ac1-oss-builtin-strings.log` | terraform 二进制内的 `tablestore_endpoint` / `ALICLOUD_ACCESS_KEY` 等符号，证明内置 oss 后端原生带 OTS 锁参数 |
 | `docs/checks/ac1-validate-all.log` | 8 个模块 + 3 个环境 + bootstrap 的 init/validate 全量结果 |
 | `docs/checks/ac1-variable-validation.log` | 变量校验正负例 12 条 |
 | `docs/checks/ac2-lock-conflict-ots.log` | `run-offline.sh` 一键复现：A 持锁，B 报 `Error acquiring the state lock` 与 `OTSConditionCheckFailException`，释放后 plan 恢复 |
+| `docs/checks/ac2-ots-vs-no-ots.log` | 判别实验：去掉 `tablestore_*` 时 0 次 `PutRow`，加回后 1 次，锁路径由 OTS 参数决定 |
 | `docs/checks/bootstrap-prevent-destroy.log` | `grep -n prevent_destroy bootstrap/*.tf`，4 处命中 |
 | `docs/checks/ac3-secrets.log` | AccessKey 扫描 0 命中 + `.gitignore` 命中项 |
 | `docs/checks/makefile.log` | `make help` / `validate` / `apply` 拒绝（缺 plan.out、plan 过期） |

@@ -7,28 +7,23 @@
 #   # = bash tests/state-lock/run-offline.sh
 #
 # The object store is moto (S3-compatible API, state objects and versions only).
-# The lock is NOT S3 conditional writes: it is the Table Store protocol stub in
-# tests/state-lock/ots_stub.py, which implements PutRow with
-# Condition.row_existence = EXPECT_NOT_EXIST and answers HTTP 409
-# OTSConditionCheckFailException when the lock row already exists. Terraform uses
-# its builtin "oss" backend, so the failing call is the backend calling the OTS
-# SDK (note "- terraform.io/builtin/terraform is built in to Terraform" below).
-# Steps: init -> terminal A takes the lock -> terminal B plan -lock-timeout=0s ->
-# A cancels -> a third plan succeeds, proving the lock row was released.
+# The lock is NOT S3 conditional writes and NOT DynamoDB: the failing call is
+# tablestore.(*TableStoreClient).PutRow with
+# Condition.row_existence = EXPECT_NOT_EXIST against the OTS protocol stub in
+# tests/state-lock/ots_stub.py, which answers HTTP 409
+# OTSConditionCheckFailException when the lock row already exists. Credentials
+# come from ALICLOUD_ACCESS_KEY / ALICLOUD_SECRET_KEY in the environment.
+# The discriminator in docs/checks/ac2-ots-vs-no-ots.log shows the same plan runs
+# with zero PutRow calls once tablestore_endpoint/tablestore_table are removed.
 #
-# The Who line is normalised to runner@runner; the lock ID and timestamps are
-# real output from this run. No cloud account and no credentials are involved
-# (dummy values are exported for the mocks only).
-
-$ make lock-demo
 bash tests/state-lock/run-offline.sh
 mode=python (python -m moto.server for the object store)
 waiting for the object store on port 5000 and the lock-table stub on port 5100 ...
 seeding bucket tfstate-demo (versioning on) ...
 seed ok
-backend config: tmp.HJXbrCWoJM (tests/state-lock/backend-mock.hcl + mock endpoints; temporary file, removed on exit)
+backend config: tmp.sKTcKZBAtE (tests/state-lock/backend-mock.hcl + mock endpoints; temporary file, removed on exit)
 
-backend config: tmp.HJXbrCWoJM (temporary file, same one passed to init)
+backend config: tmp.sKTcKZBAtE (temporary file, same one passed to init)
 === step 1: terraform init, object store + Table Store lock table
 Initializing the backend...
 
@@ -57,12 +52,12 @@ Error message: invoking PutRow got an error:
 &tablestore.OtsError{Code:"OTSConditionCheckFailException",
 Message:"Conditional check failed.", RequestId:""}
 Lock Info:
-  ID:        22d19809-dc7c-cdc8-eed0-d029ab28ac8c
+  ID:        5c362cc5-2ed7-f5c2-c182-e3acba7412b8
   Path:      tfstate-demo/envs/dev/terraform.tfstate
   Operation: OperationTypeApply
   Who:       runner@runner
   Version:   1.9.8
-  Created:   2026-12-10 23:57:49.3250162 +0000 UTC
+  Created:   2026-12-11 01:27:04.6712353 +0000 UTC
   Info:      
 
 
@@ -80,5 +75,3 @@ Note: You didn't use the -out option to save this plan, so Terraform can't
 guarantee to take exactly these actions if you run "terraform apply" now.
 
 RESULT: PASS lock_conflict=true release_plan_exit=0
-
-SCRIPT_EXIT=0
