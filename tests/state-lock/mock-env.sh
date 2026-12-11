@@ -29,6 +29,11 @@ winpath() {
   if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf "%s" "$1"; fi
 }
 
+# Native tools (python, terraform) must not receive an MSYS path such as
+# /e/repo: a Windows python resolves that against the current drive. Keep the
+# POSIX form for bash builtins and the Windows form for anything spawned.
+REPO_ROOT_WIN=$(winpath "$REPO_ROOT")
+
 mock_cleanup() {
   if [ "$MODE" = "docker" ]; then
     docker compose -f "$REPO_ROOT/docker-compose.yml" down -v >/dev/null 2>&1 || true
@@ -80,7 +85,7 @@ mock_start() {
   # The Table Store side always runs as the stdlib stub: it is the only piece
   # that has to speak the OTS protobuf API, and it needs no packages at all.
   : > "$STUB_LOG_LOCAL"
-  OTS_STUB_LOG="$(winpath "$STUB_LOG_LOCAL")" python "$REPO_ROOT/tests/state-lock/ots_stub.py" \
+  OTS_STUB_LOG="$(winpath "$STUB_LOG_LOCAL")" python "$REPO_ROOT_WIN/tests/state-lock/ots_stub.py" \
     --port "$OTS_PORT" --host "$MOCK_HOST" > "${TMPDIR:-/tmp}/ots-stub.log" 2>&1 &
   PIDS+=("$!")
 
