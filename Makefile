@@ -6,6 +6,8 @@
 #   make init-offline ENV=dev - provider-only init, for validate/lint without any backend
 #   make validate ENV=dev  - terraform validate on envs/dev
 #   make fmt               - check formatting of every .tf file
+#   make ac1-demo ENV=dev  - real-backend init + validate against the local mock (AC1)
+#   make lock-demo         - two-terminal lock conflict against the local mock (AC2)
 #
 # backend.tf holds an empty "oss" block on purpose: every account-specific value
 # comes from BACKEND_CONFIG, so no bucket name, endpoint or account id is stored
@@ -20,11 +22,12 @@ ENV_DIR := envs/$(ENV)
 PLAN_FILE := $(ENV_DIR)/plan.out
 TF_SOURCES := $(wildcard $(ENV_DIR)/*.tf) $(wildcard $(ENV_DIR)/*.tfvars) Makefile
 
-.PHONY: help init init-offline validate fmt plan apply output
+.PHONY: help init init-offline validate fmt plan apply output lock-demo ac1-demo
 
 help:
-	@echo "Targets: init init-offline validate fmt plan apply output  (ENV=dev|test|prod)"
+	@echo "Targets: init init-offline validate fmt plan apply output ac1-demo lock-demo  (ENV=dev|test|prod)"
 	@echo "init/plan need BACKEND_CONFIG=<file>, see docs/backend-config.example.hcl"
+	@echo "ac1-demo/lock-demo need terraform + python (moto) locally, no cloud account"
 
 # No backend config means no bucket, no endpoint, no lock table: refuse instead
 # of letting terraform fall back to a local state file that nobody would notice.
@@ -40,6 +43,15 @@ validate: init-offline
 
 fmt:
 	$(TF) fmt $(TF_FLAGS) -recursive -check -diff
+
+# Offline demos: same backend type and same Terraform commands as production,
+# only the endpoints point at local mocks. Neither target downloads anything
+# beyond the provider already cached by init; see docs/terraformrc.mirror.example.
+ac1-demo:
+	bash tests/state-lock/run-ac1-init-validate.sh
+
+lock-demo:
+	bash tests/state-lock/run-offline.sh
 
 plan: init
 	$(TF) -chdir=$(ENV_DIR) plan $(TF_FLAGS) -input=false -lock-timeout=0s -out=plan.out

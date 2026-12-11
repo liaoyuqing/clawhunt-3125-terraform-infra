@@ -1,0 +1,36 @@
+﻿# oss backend builtin evidence
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64)
+# Workdir: a temporary directory whose only file is main.tf with backend "oss" {}
+#          and NO providers, no .terraform directory, no plugin cache entry.
+
+===== Terraform 1.6.6 =====
+Terraform v1.6.6
+
+$ terraform init -input=false -no-color    # no -backend-config, no providers
+
+Initializing the backend...
+
+Error: "bucket": required field is not set
+
+
+exit_code=1
+
+$ ls -A .terraform 2>/dev/null || echo '(no .terraform directory - nothing was downloaded)'
+(no .terraform directory - nothing was downloaded)
+
+===== Terraform 1.9.8 =====
+Terraform v1.9.8
+
+$ terraform init -input=false -no-color    # no -backend-config, no providers
+Initializing the backend...
+
+Error: "bucket": required field is not set
+
+exit_code=1
+
+$ ls -A .terraform 2>/dev/null || echo '(no .terraform directory - nothing was downloaded)'
+(no .terraform directory - nothing was downloaded)
+
+Both versions accept the "oss" backend type before any plugin could be installed
+and fail on its own required field (bucket), which only a builtin backend can do.
+RESULT: PASS oss_is_builtin=true versions=1.6.6,1.9.8

@@ -1,31 +1,34 @@
-# AC2 - state lock conflict on the same backend the environments use
+# AC2 - two terminals run plan concurrently; the second one reports the state lock
 #
-# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), Terraform v1.9.8 windows_amd64,
-# Node 26.13.1, python 3.11, moto 5.2.6. The docker daemon was running but the
-# moto image could not be pulled (registry unreachable), so mock-env.sh fell back
-# to `python -m moto.server` for the object store; the lock table always runs as
-# tests/state-lock/ots_stub.py.
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), Terraform v1.9.8 windows_amd64
+# (same binary and checksum as docs/checks/terraform-binary.log).
 #
-#   $ bash tests/state-lock/run-offline.sh
+#   $ make lock-demo
+#   # = bash tests/state-lock/run-offline.sh
 #
-# init, terminal A and terminal B all receive the same -backend-config file
-# (tests/state-lock/backend-mock.hcl + the two mock endpoints), i.e. the native
-# "oss" backend declared by envs/dev/backend.tf. Nothing is re-declared inline, so
-# this is the same code path as the delivery configuration: object state in the
-# bucket, lock as a conditional PutRow in the Table Store table.
+# The object store is moto (S3-compatible API, state objects and versions only).
+# The lock is NOT S3 conditional writes: it is the Table Store protocol stub in
+# tests/state-lock/ots_stub.py, which implements PutRow with
+# Condition.row_existence = EXPECT_NOT_EXIST and answers HTTP 409
+# OTSConditionCheckFailException when the lock row already exists. Terraform uses
+# its builtin "oss" backend, so the failing call is the backend calling the OTS
+# SDK (note "- terraform.io/builtin/terraform is built in to Terraform" below).
+# Steps: init -> terminal A takes the lock -> terminal B plan -lock-timeout=0s ->
+# A cancels -> a third plan succeeds, proving the lock row was released.
 #
-# The -backend-config file is a temporary file created by mock-env.sh and removed
-# on exit. The runner host name and login are machine-specific; run-offline.sh
-# prints the "Who:" line as runner@runner. Every other line is verbatim.
+# The Who line is normalised to runner@runner; the lock ID and timestamps are
+# real output from this run. No cloud account and no credentials are involved
+# (dummy values are exported for the mocks only).
 
-docker compose could not start the object store (image unavailable); falling back to python -m moto.server
+$ make lock-demo
+bash tests/state-lock/run-offline.sh
 mode=python (python -m moto.server for the object store)
 waiting for the object store on port 5000 and the lock-table stub on port 5100 ...
 seeding bucket tfstate-demo (versioning on) ...
 seed ok
-backend config: tmp.e8iMtKjzv0 (tests/state-lock/backend-mock.hcl + mock endpoints; temporary file, removed on exit)
+backend config: tmp.HJXbrCWoJM (tests/state-lock/backend-mock.hcl + mock endpoints; temporary file, removed on exit)
 
-backend config: tmp.e8iMtKjzv0 (temporary file, same one passed to init)
+backend config: tmp.HJXbrCWoJM (temporary file, same one passed to init)
 === step 1: terraform init, object store + Table Store lock table
 Initializing the backend...
 
@@ -54,12 +57,12 @@ Error message: invoking PutRow got an error:
 &tablestore.OtsError{Code:"OTSConditionCheckFailException",
 Message:"Conditional check failed.", RequestId:""}
 Lock Info:
-  ID:        c135010a-f3fa-1f65-3ff7-d4eb39804b11
+  ID:        22d19809-dc7c-cdc8-eed0-d029ab28ac8c
   Path:      tfstate-demo/envs/dev/terraform.tfstate
   Operation: OperationTypeApply
   Who:       runner@runner
   Version:   1.9.8
-  Created:   2026-12-10 23:14:10.2905925 +0000 UTC
+  Created:   2026-12-10 23:57:49.3250162 +0000 UTC
   Info:      
 
 
@@ -77,4 +80,5 @@ Note: You didn't use the -out option to save this plan, so Terraform can't
 guarantee to take exactly these actions if you run "terraform apply" now.
 
 RESULT: PASS lock_conflict=true release_plan_exit=0
+
 SCRIPT_EXIT=0

@@ -139,6 +139,12 @@ terraform {
 `oss` 是 Terraform 1.6 起自带的后端（编译在二进制里，不需要额外 provider 插件），一份声明
 同时落到两处阿里云原生服务：
 
+「自带」不是自称，可直接验证（`docs/checks/ac1-oss-builtin.log`）：只含
+`terraform { backend "oss" {} }` 的空目录执行 `terraform init`，Terraform 不会去下载任何
+后端插件，而是直接对空配置报后端自己的字段校验错 `Error: "bucket": required field is not set`；
+补上 `-backend-config` 后则打印 `Successfully configured the backend "oss"!`。同一测试在
+Terraform 1.6.6 与 1.9.8 上都复现，故 `required_version >= 1.6.0` 成立。
+
 - **状态对象写进 OSS 桶**：每次写入产生一个新对象版本，桶的版本控制由 bootstrap 打开；
 - **并发锁写进表格存储 OTS 表**：一行一把锁，加锁是一次带条件的 `PutRow`
   （`Condition.row_existence = EXPECT_NOT_EXIST`），释放时删除该行。
@@ -179,9 +185,13 @@ Lock Info:
 离线一键复现（不需要云账号）：
 
 ```bash
-bash tests/state-lock/run-offline.sh              # 两终端锁冲突
-bash tests/state-lock/run-ac1-init-validate.sh    # 真后端 init + validate
+make ac1-demo ENV=dev   # 真后端 init + validate，末行 RESULT: init=0 validate=0
+make lock-demo          # 两终端锁冲突，末行 RESULT: PASS lock_conflict=true release_plan_exit=0
 ```
+
+两个目标只是 `bash tests/state-lock/run-ac1-init-validate.sh` 与
+`bash tests/state-lock/run-offline.sh` 的稳定入口；本机需要 `terraform` 与 `python`（moto），
+不需要云账号。provider 已由 init 缓存或走网络镜像（见第 2 节），演示过程不额外下载。
 
 两个脚本共用 `tests/state-lock/mock-env.sh`，它准备两个本地服务并把 `backend-mock.hcl` 与
 两个端点拼成一个 `-backend-config` 文件：
