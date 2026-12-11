@@ -278,6 +278,11 @@ make plan ENV=dev
 - `.gitignore` 排除 `*.tfstate`、`*.tfstate.*`、`*.tfvars`、`.terraform/`、`plan.out`、`crash.log`，
   只放行 `*.tfvars.example`；
 - `bash scripts/check-secrets.sh` 扫描全仓库的 AccessKey / 令牌 / 私钥形态，命中即非 0 退出，可直接接进 CI。
+- 这个仓库是评审用的公开骨架：`git ls-files` 的每一项都是配置骨架、模板或证据日志，
+  没有任何 `*.tfvars`、`*.tfstate`、`plan.out`、私钥或 `.env` 入库；逐条命令与输出见
+  `docs/checks/repo-hygiene.log`。变量名、模块目录和后端类型就是交付物本身，读者看得到；
+  客户账号 ID、真实桶名与实例名、AK/SK、状态文件与计划文件都不在仓库里，
+  `terraform.tfvars.example` 里的只是占位值。
 
 ## 9. 实测证据
 

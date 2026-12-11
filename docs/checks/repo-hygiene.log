@@ -1,0 +1,155 @@
+# Repository hygiene: what the public repository does and does not contain
+#
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), git 2.54.0.windows.1
+#
+# Every command below was run inside the delivery repository, on the index of the
+# commit that is pushed this round, so `git ls-files` is exactly the file set an
+# anonymous reader receives from codeload. Output is verbatim; nothing is edited.
+# The recursive greps exclude this file itself, which quotes their command lines.
+#
+# Re-run for round 5 on 2026-12-11.
+
+$ git ls-files | wc -l
+84
+
+$ git ls-files
+.gitignore
+Makefile
+README.md
+bootstrap/.gitignore
+bootstrap/README.md
+bootstrap/main.tf
+bootstrap/outputs.tf
+bootstrap/terraform.tfvars.example
+bootstrap/variables.tf
+docker-compose.yml
+docs/backend-config.example.hcl
+docs/checks/README.md
+docs/checks/ac1-init-validate.log
+docs/checks/ac1-oss-builtin-strings.log
+docs/checks/ac1-oss-builtin.log
+docs/checks/ac1-validate-all.log
+docs/checks/ac1-variable-validation.log
+docs/checks/ac2-lock-conflict-ots.log
+docs/checks/ac2-ots-vs-no-ots.log
+docs/checks/ac3-generated-backend-config.log
+docs/checks/ac3-secrets.log
+docs/checks/bootstrap-prevent-destroy.log
+docs/checks/makefile-default-path.log
+docs/checks/makefile-reconfigure.log
+docs/checks/makefile.log
+docs/checks/repo-hygiene.log
+docs/checks/terraform-binary.log
+docs/terraformrc.mirror.example
+envs/dev/backend.tf
+envs/dev/main.tf
+envs/dev/terraform.tfvars.example
+envs/dev/variables.tf
+envs/prod/backend.tf
+envs/prod/main.tf
+envs/prod/terraform.tfvars.example
+envs/prod/variables.tf
+envs/test/backend.tf
+envs/test/main.tf
+envs/test/terraform.tfvars.example
+envs/test/variables.tf
+modules/bastion/README.md
+modules/bastion/main.tf
+modules/bastion/outputs.tf
+modules/bastion/variables.tf
+modules/compute/README.md
+modules/compute/main.tf
+modules/compute/outputs.tf
+modules/compute/variables.tf
+modules/kms/README.md
+modules/kms/main.tf
+modules/kms/outputs.tf
+modules/kms/variables.tf
+modules/network/README.md
+modules/network/main.tf
+modules/network/outputs.tf
+modules/network/variables.tf
+modules/oss/README.md
+modules/oss/main.tf
+modules/oss/outputs.tf
+modules/oss/variables.tf
+modules/postgres/README.md
+modules/postgres/main.tf
+modules/postgres/outputs.tf
+modules/postgres/variables.tf
+modules/redis/README.md
+modules/redis/main.tf
+modules/redis/outputs.tf
+modules/redis/variables.tf
+modules/security_group/README.md
+modules/security_group/main.tf
+modules/security_group/outputs.tf
+modules/security_group/variables.tf
+scripts/check-secrets.sh
+scripts/check-variable-validation.sh
+scripts/validate-all.sh
+tests/state-lock/README.md
+tests/state-lock/main.tf
+tests/state-lock/mock-env.sh
+tests/state-lock/ots_stub.py
+tests/state-lock/run-ac1-init-validate.sh
+tests/state-lock/run-lock-conflict.mjs
+tests/state-lock/run-makefile-default-path.sh
+tests/state-lock/run-makefile-reconfigure.sh
+tests/state-lock/run-offline.sh
+
+$ git ls-files | grep -Ei '\.(tfvars|tfstate|plan|pem|key|env)$'
+grep_exit=1 (1 = no tracked state, variable, plan, key or env file)
+
+$ git check-ignore -v envs/dev/terraform.tfvars secrets/dev.backend.hcl tests/state-lock/.run/backend-mock.hcl plan.out
+.gitignore:9:*.tfvars	envs/dev/terraform.tfvars
+.gitignore:29:secrets/	secrets/dev.backend.hcl
+.gitignore:37:tests/state-lock/.run/	tests/state-lock/.run/backend-mock.hcl
+.gitignore:21:plan.out	plan.out
+exit_code=0
+
+$ grep -nE 'tfstate|tfvars|\.terraform/|plan\.out|crash\.log|secrets/|\.run/' .gitignore
+2:*.tfstate
+3:*.tfstate.*
+4:*.tfstate.backup
+5:crash.log
+9:*.tfvars
+10:*.tfvars.json
+11:*.auto.tfvars
+12:!*.tfvars.example
+15:.terraform/
+18:.terraform.tfstate.lock.info
+21:plan.out
+29:secrets/
+37:tests/state-lock/.run/
+
+$ git ls-files | grep -Ei 'secret|credential|password|token|access'
+docs/checks/ac3-secrets.log
+scripts/check-secrets.sh
+grep_exit=0 (matches are the gate script and its own log only)
+
+$ grep -rnE --exclude=repo-hygiene.log '(access_key|secret_key)[[:space:]]*=[[:space:]]*"?[A-Za-z0-9]{6,}' --exclude-dir=.git .
+grep_exit=1 (1 = no credential assignment carries a value)
+
+$ grep -rInE --exclude=repo-hygiene.log 'access_key|secret_key' --exclude-dir=.git .
+./README.md:276:  provider 块与后端配置文件里都没有 `access_key` / `secret_key` 字段；
+./scripts/check-secrets.sh:28:scan "credential assignment literal"   "(access_key|secret_key|password)[[:space:]]*=[[:space:]]*\"[^\"\$]{6,}\""
+./tests/state-lock/mock-env.sh:107:          aws_access_key_id="test", aws_secret_access_key="test")
+
+$ bash scripts/check-secrets.sh | tail -1
+findings=0
+
+$ sed -n '1,13p' envs/dev/terraform.tfvars.example
+# Copy to terraform.tfvars (git-ignored) and adjust.
+
+region         = "cn-shanghai"
+project_prefix = "msp"
+env            = "dev"
+state_bucket   = "msp-tfstate-dev"
+lock_table     = "tfstate_lock_dev"
+
+tags = {
+  env         = "dev"
+  owner_team  = "platform-infra"
+  cost_center = "CC-1001"
+}
