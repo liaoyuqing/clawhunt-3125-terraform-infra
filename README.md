@@ -44,6 +44,28 @@
 内网环境拉不到 `registry.terraform.io` 时，可用网络镜像，配置样例见
 `docs/terraformrc.mirror.example`，然后设置 `TF_CLI_CONFIG_FILE` 指向该文件。
 
+### 2.1 一键复现（离线，无需云账号）
+
+前置：Terraform ≥ 1.6；Python 3 + `moto[server]` / `boto3`（或可用的 docker compose）；provider `1.291.0`
+可下载，或已在本机 plugin cache（设置 `TF_PLUGIN_CACHE_DIR`）。然后：
+
+```bash
+make ac1-demo ENV=dev   # 真 oss 后端 init + validate
+make lock-demo          # 两终端并发 plan 的锁冲突
+```
+
+本机实跑末行：
+
+```text
+RESULT: init=0 validate=0
+RESULT: PASS lock_conflict=true release_plan_exit=0
+```
+
+两个目标分别执行 `tests/state-lock/run-ac1-init-validate.sh` 与 `tests/state-lock/run-offline.sh`；
+脚本自行启动 moto 对象存储与 `ots_stub.py` 锁表桩，把后端配置生成到 gitignored 的
+`tests/state-lock/.run/`，无需手工配置桩、无需云账号。桩只替代 OSS/OTS 服务端：backend 类型、
+命令与代码路径与生产一致。
+
 ## 3. 首次初始化：bootstrap
 
 每个环境先跑一次 bootstrap，它创建两样东西：
