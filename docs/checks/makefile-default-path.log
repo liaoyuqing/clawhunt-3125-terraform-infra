@@ -1,0 +1,146 @@
+# Makefile default backend-config path: init / plan / apply with no extra variables
+#
+# Machine: Windows 11, Git Bash 5.3.9 (MINGW64), GNU Make 4.4.1,
+# Terraform v1.9.8 windows_amd64 (both resolved from PATH; the binary is
+# outside the repository, provenance in docs/checks/terraform-binary.log).
+#
+# The backend is the repository one (envs/dev/backend.tf, native "oss"); only
+# the OSS endpoint and the Table Store endpoint point at the local mocks
+# (moto object store + tests/state-lock/ots_stub.py), built by mock-env.sh.
+# Default BACKEND_CONFIG is secrets/<env>.backend.hcl at the repository root;
+# the Makefile rewrites it to the ../../ form that terraform -chdir=envs/<env>
+# needs. That file is excluded by .gitignore and is created from the template
+# only when missing.
+mode=python (python -m moto.server for the object store)
+waiting for the object store on port 5000 and the lock-table stub on port 5100 ...
+seeding bucket tfstate-demo (versioning on) ...
+seed ok
+backend config: tmp.JxoiDNoJlO (tests/state-lock/backend-mock.hcl + mock endpoints; temporary file, removed on exit)
+
+=== 1. default config missing: guidance from the template, then a clear refusal
+created secrets/prod.backend.hcl from docs/backend-config.example.hcl
+fill in every REPLACE_ME value (bucket, region, OSS endpoint, tablestore endpoint and table), then:
+  make init ENV=prod
+init refused: secrets/prod.backend.hcl still contains REPLACE_ME values.
+Edit the file (or copy bootstrap's backend_config_file output there), then re-run make init ENV=prod.
+make: *** [Makefile:57: init] Error 1
+exit_code=2
+
+=== 2. default config present (mock endpoints): make init ENV=dev, no extra variables
+backend config already present: secrets/dev.backend.hcl
+Initializing the backend...
+
+Successfully configured the backend "oss"! Terraform will automatically
+use this backend unless the backend configuration changes.
+Initializing modules...
+- bastion in ..\..\modules\bastion
+- compute in ..\..\modules\compute
+- kms in ..\..\modules\kms
+- network in ..\..\modules\network
+- oss in ..\..\modules\oss
+- postgres in ..\..\modules\postgres
+- redis in ..\..\modules\redis
+- security_group in ..\..\modules\security_group
+Initializing provider plugins...
+- Finding aliyun/alicloud versions matching "1.291.0"...
+- Installing aliyun/alicloud v1.291.0...
+- Installed aliyun/alicloud v1.291.0 (verified checksum)
+Terraform has created a lock file .terraform.lock.hcl to record the provider
+selections it made above. Include this file in your version control repository
+so that Terraform can guarantee to make the same selections by default when
+you run "terraform init" in the future.
+
+
+Warning: Incomplete lock file information for providers
+
+Due to your customized provider installation methods, Terraform was forced to
+calculate lock file checksums locally for the following providers:
+  - aliyun/alicloud
+
+The current .terraform.lock.hcl file only includes checksums for
+windows_amd64, so Terraform running on another platform will fail to install
+these providers.
+
+To calculate additional checksums for another platform, run:
+  terraform providers lock -platform=linux_amd64
+(where linux_amd64 is the platform to generate)
+Terraform has been successfully initialized!
+
+You may now begin working with Terraform. Try running "terraform plan" to see
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+exit_code=0
+
+=== 3. local values: envs/dev/terraform.tfvars (git-ignored) from the example
+
+=== 4. make plan ENV=dev (the plan target initialises the backend first)
+backend config already present: secrets/dev.backend.hcl
+Initializing the backend...
+Initializing modules...
+Initializing provider plugins...
+- Reusing previous version of aliyun/alicloud from the dependency lock file
+- Using previously-installed aliyun/alicloud v1.291.0
+
+Terraform has been successfully initialized!
+
+You may now begin working with Terraform. Try running "terraform plan" to see
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+terraform -chdir=envs/dev plan -no-color -input=false -lock-timeout=0s -out=plan.out
+
+Changes to Outputs:
+  + common_tags = {
+      + cost_center = "CC-1001"
+      + env         = "dev"
+      + environment = "dev"
+      + managed_by  = "terraform"
+      + owner_team  = "platform-infra"
+      + project     = "msp"
+    }
+  + name_prefix = "msp-dev"
+
+You can apply this plan to save these new output values to the Terraform
+state, without changing any real infrastructure.
+
+─────────────────────────────────────────────────────────────────────────────
+
+Saved the plan to: plan.out
+
+To perform exactly these actions, run the following command to apply:
+    terraform apply "plan.out"
+exit_code=0
+
+=== 5. make apply ENV=dev still consumes the saved plan.out
+terraform -chdir=envs/dev apply -no-color -input=false plan.out
+
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+common_tags = {
+  "cost_center" = "CC-1001"
+  "env" = "dev"
+  "environment" = "dev"
+  "managed_by" = "terraform"
+  "owner_team" = "platform-infra"
+  "project" = "msp"
+}
+name_prefix = "msp-dev"
+exit_code=0
+
+=== 6. without plan.out, apply is still refused
+apply refused: envs/dev/plan.out is missing.
+Run: make plan ENV=dev
+make: *** [Makefile:98: apply] Error 1
+exit_code=2
+cleaned: secrets/, envs/dev/.terraform*, envs/dev/plan.out, envs/dev/terraform.tfvars
+
+RESULT: guide=2 init=0 plan=0 apply=0 no_plan=2

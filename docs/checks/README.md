@@ -15,7 +15,8 @@ with the exact command that produced it, so a reviewer can re-run it.
 | `ac2-ots-vs-no-ots.log` | same plan with and without `tablestore_*` in the backend config | without them: init/plan exit 0 and zero `PutRow`; with them: one `PutRow` — the lock goes through OTS |
 | `ac3-secrets.log` | `bash scripts/check-secrets.sh` | no AccessKey, correct `.gitignore` coverage |
 | `bootstrap-prevent-destroy.log` | `grep -n prevent_destroy bootstrap/*.tf` | state bucket and lock table both carry `prevent_destroy` |
-| `makefile.log` | `make help` / `-n ac1-demo` / `-n lock-demo` / `validate` / `apply` | demo targets wired; apply refuses without a fresh plan.out; init refuses without BACKEND_CONFIG |
+| `makefile.log` | `make help` / `-n ac1-demo` / `-n lock-demo` / `fmt` / `validate` / `apply` | demo targets wired; apply refuses without a fresh plan.out |
+| `makefile-default-path.log` | `bash tests/state-lock/run-makefile-default-path.sh` | default BACKEND_CONFIG path works: template guidance, refusal of unfilled values, then plain `make init/plan/apply ENV=dev` against the mock backend |
 
 `run-offline.sh` prints the machine-specific runner name in the `Lock Info`
 block as `runner@runner`; everything else is verbatim output. The `-backend-config`

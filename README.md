@@ -74,14 +74,22 @@ grep -n prevent_destroy bootstrap/*.tf
 
 ## 4. 三个环境：init / plan / apply
 
+三步走（dev / test / prod 一样，只改 `ENV`）：
+
 ```bash
-make init ENV=dev BACKEND_CONFIG=../secrets/dev.backend.hcl   # 下载 provider + 连远端状态
-make plan ENV=dev BACKEND_CONFIG=../secrets/dev.backend.hcl   # 生成 envs/dev/plan.out
-make apply ENV=dev       # 只应用 envs/dev/plan.out
+export ALICLOUD_ACCESS_KEY=<...> ALICLOUD_SECRET_KEY=<...>   # 或使用运行机上的 RAM 角色
+make backend-config ENV=dev                                  # 首次：生成 secrets/dev.backend.hcl
+make init ENV=dev && make plan ENV=dev                       # 连远端状态、下载 provider、写 plan.out
+make apply ENV=dev                                           # 只应用 envs/dev/plan.out
 ```
 
-`BACKEND_CONFIG` 为空时 `make init` 直接拒绝执行（`init refused: BACKEND_CONFIG is empty.`），
-避免 terraform 悄悄退回本地状态文件。
+`BACKEND_CONFIG` 默认指向仓库根目录的 `secrets/<ENV>.backend.hcl`（`secrets/` 已在 `.gitignore` 里），
+所以日常不需要每次传变量；要换文件时写 `make init ENV=dev BACKEND_CONFIG=path/to/file.hcl`。
+
+`make backend-config` 只在文件缺失时从 `docs/backend-config.example.hcl` 生成一份，不会编造取值：
+副本里仍是 `REPLACE_ME`，此时 `make init` 打印 `init refused: ... still contains REPLACE_ME values.`
+并以非 0 退出，避免把没填的模板当成真实的桶名和端点去解析。填好之后（或者用 bootstrap 输出的
+`backend_config_file` 直接覆盖这个文件）再 init 即可；整个链路见 `docs/checks/makefile-default-path.log`。
 
 `apply` 强制走已保存的计划文件，两条保护规则：
 
@@ -153,7 +161,7 @@ Terraform 1.6.6 与 1.9.8 上都复现，故 `required_version >= 1.6.0` 成立�
 `-lock=false` 与 CI 串行之间做取舍。
 
 ```bash
-terraform -chdir=envs/dev init -backend-config=../secrets/dev.backend.hcl
+terraform -chdir=envs/dev init -backend-config=../../secrets/dev.backend.hcl
 ```
 
 ### 6.2 五个后端值的来源与约束

@@ -4,15 +4,16 @@
 # Terraform v1.9.8 windows_amd64 (both resolved from PATH; the binary is
 # outside the repository, provenance in docs/checks/terraform-binary.log).
 #
-# init and plan require BACKEND_CONFIG; without it the target refuses instead of
-# silently writing a local state file. apply only ever consumes plan.out.
+# init and plan resolve BACKEND_CONFIG automatically (default
+# secrets/<env>.backend.hcl); that default path is exercised in
+# docs/checks/makefile-default-path.log. apply only ever consumes plan.out.
 # ac1-demo/lock-demo wire the offline scripts into make; their real runs are
 # recorded in docs/checks/ac1-init-validate.log and ac2-lock-conflict-ots.log.
 # Backend config files hold non-sensitive values only; credentials come from
 # ALICLOUD_ACCESS_KEY / ALICLOUD_SECRET_KEY.
-﻿$ make help
-Targets: init init-offline validate fmt plan apply output ac1-demo lock-demo  (ENV=dev|test|prod)
-init/plan need BACKEND_CONFIG=<file>, see docs/backend-config.example.hcl
+$ make help
+Targets: backend-config init init-offline validate fmt plan apply output ac1-demo lock-demo  (ENV=dev|test|prod)
+init/plan use BACKEND_CONFIG (default secrets/<env>.backend.hcl at the repository root; template docs/backend-config.example.hcl)
 ac1-demo/lock-demo need terraform + python (moto) locally, no cloud account
 exit=0
 
@@ -22,6 +23,10 @@ exit=0
 
 $ make -n lock-demo
 bash tests/state-lock/run-offline.sh
+exit=0
+
+$ make fmt
+terraform fmt -no-color -recursive -check -diff
 exit=0
 
 $ make validate ENV=dev
@@ -72,37 +77,16 @@ Success! The configuration is valid.
 
 exit=0
 
-$ make fmt
-terraform fmt -no-color -recursive -check -diff
-exit=0
-
-$ make apply ENV=dev
+$ make apply ENV=dev    # no plan.out
 apply refused: envs/dev/plan.out is missing.
 Run: make plan ENV=dev
-make: *** [Makefile:65: apply] Error 1
+make: *** [Makefile:98: apply] Error 1
 exit=2
 
-$ make apply ENV=dev
+$ touch envs/dev/plan.out; sleep 1; touch envs/dev/main.tf; make apply ENV=dev    # stale plan
 apply refused: envs/dev/plan.out is older than the newest .tf/.tfvars change in envs/dev.
 Run: make plan ENV=dev
-make: *** [Makefile:73: envs/dev/plan.out] Error 1
+make: *** [Makefile:106: envs/dev/plan.out] Error 1
 exit=2
 
-$ make init ENV=dev
-init refused: BACKEND_CONFIG is empty.
-Run: make init ENV=dev BACKEND_CONFIG=../secrets/dev.backend.hcl
-make: *** [Makefile:35: init] Error 1
-exit=2
-
-$ make init ENV=dev BACKEND_CONFIG=../secrets/nonexistent.backend.hcl
-terraform -chdir=envs/dev init -no-color -input=false -backend-config=../secrets/nonexistent.backend.hcl
-Initializing the backend...
-Initializing modules...
-
-Error: Failed to read file
-
-The file "..\\secrets\\nonexistent.backend.hcl" could not be read.
-make: *** [Makefile:36: init] Error 1
-exit=2
-
-
+# cleaned local artifacts: envs/dev/plan.out, envs/dev/.terraform*, .terraform.lock.hcl
