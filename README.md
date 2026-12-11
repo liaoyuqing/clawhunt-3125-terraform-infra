@@ -311,7 +311,7 @@ make plan ENV=dev
 | `docs/checks/makefile.log` | `make help` / `validate` / `apply` 拒绝（缺 plan.out、plan 过期） |
 | `docs/checks/makefile-reconfigure.log` | 首次 init 走正常分支 exit 0；改 `prefix` 后 init 命中重配置提示，自动 `-reconfigure` 重试 exit 0；随后 `make plan` exit 0 |
 | `docs/checks/ac3-generated-backend-config.log` | `git ls-files` 里没有 `tests/state-lock/backend-mock.hcl`（0 命中），运行期配置生成在已 gitignore 的 `tests/state-lock/.run/` |
-| `docs/checks/repo-hygiene.log` | `git ls-files` 全量清单（84 个文件，无一为 tfvars/tfstate/plan/key/env）、`*.tfvars.example` 全为 `REPLACE_ME`、`check-secrets.sh` findings=0、凭据形态 `git grep` 0 命中 |
+| `docs/checks/repo-hygiene.log` | `git ls-files` 全量清单（85 个文件，无一为 tfvars/tfstate/plan/key/env）、`*.tfvars.example` 全为 `REPLACE_ME`、`check-secrets.sh` findings=0、凭据形态 `git grep` 0 命中 |
 
 复跑方式见各日志首行的命令。两个用例都在 `tests/state-lock/`：`mock-env.sh` 起本地对象存储与
 锁表桩、建桶、拼后端配置文件，`run-lock-conflict.mjs` 负责两个终端的交互。init/validate 与
