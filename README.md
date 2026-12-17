@@ -14,26 +14,27 @@
 ├── Makefile                    # init / validate / plan / apply，按 ENV 切换环境
 ├── docker-compose.yml          # 离线演示用的对象存储（moto，可选；没有 docker 时用 python）
 ├── envs/
-│   ├── dev/                    # main.tf  variables.tf  terraform.tfvars.example  backend.tf
+│   ├── dev/                    # main.tf  variables.tf  terraform.tfvars.example  backend.tf  versions.tf
 │   ├── test/
 │   └── prod/
 ├── modules/                    # 八个模块，本单只交付接口（variables / outputs / README）
 │   ├── network/  security_group/  postgres/  redis/
 │   └── oss/      kms/            bastion/   compute/
-├── bootstrap/                  # 一次性创建状态桶 + 锁表
+├── bootstrap/                  # 一次性创建状态桶 + 锁表；versions.tf 锁定 Terraform 与 provider 版本
 ├── tests/state-lock/           # 真后端 init 与锁冲突：mock-env.sh / ots_stub.py / 两个运行脚本
 ├── scripts/                    # 变量校验、全量 validate、密钥扫描
 └── docs/                       # backend-config.example.hcl + checks/ 实测日志（见第 9 节）
 ```
 
-每个 `envs/<env>/` 恰好四个文件：`main.tf`（terraform 块 + provider + locals + 八个模块调用 + outputs）、
+每个 `envs/<env>/` 恰好五个文件：`versions.tf`（`terraform` 块，锁定 required_version 与 required_providers）、
+`main.tf`（locals + provider 块 + 八个模块调用 + outputs；不再重复 terraform 块）、
 `variables.tf`、`terraform.tfvars.example`（只有 `REPLACE_ME` 占位值）、`backend.tf`（空的后端声明，值由 `-backend-config` 传入）。
 
 ## 2. 前置条件
 
 | 组件 | 要求 | 本单实测版本 |
 | --- | --- | --- |
-| Terraform | >= 1.6（`envs/*/main.tf` 与 `bootstrap/main.tf` 的 terraform 块都锁定 `>= 1.6.0, < 2.0.0`） | 1.9.8 windows_amd64 |
+| Terraform | >= 1.6（`envs/*/versions.tf` 与 `bootstrap/versions.tf` 的 terraform 块都锁定 `>= 1.6.0, < 2.0.0`；该块不写在 `main.tf` 里） | 1.9.8 windows_amd64 |
 | alicloud provider | `required_providers` 精确锁定 `1.291.0` | 1.291.0 |
 | GNU Make | 任意版本（Windows 可用 ezwinports make 4.4.1） | 4.4.1 |
 | 云凭证 | 环境变量 `ALICLOUD_ACCESS_KEY` / `ALICLOUD_SECRET_KEY`，或挂载在运行机上的 RAM 角色 | 未在仓库中出现任何值 |
@@ -333,7 +334,7 @@ make plan ENV=dev
 | `docs/checks/makefile.log` | `make help` / `validate` / `apply` 拒绝（缺 plan.out、plan 过期） |
 | `docs/checks/makefile-reconfigure.log` | 首次 init 走正常分支 exit 0；改 `prefix` 后 init 命中重配置提示，自动 `-reconfigure` 重试 exit 0；随后 `make plan` exit 0 |
 | `docs/checks/ac3-generated-backend-config.log` | `git ls-files` 里没有 `tests/state-lock/backend-mock.hcl`（0 命中），运行期配置生成在已 gitignore 的 `tests/state-lock/.run/` |
-| `docs/checks/repo-hygiene.log` | `git ls-files` 全量清单（85 个文件，无一为 tfvars/tfstate/plan/key/env）、`*.tfvars.example` 全为 `REPLACE_ME`、`check-secrets.sh` findings=0、凭据形态 `git grep` 0 命中 |
+| `docs/checks/repo-hygiene.log` | `git ls-files` 全量清单（89 个文件，无一为 tfvars/tfstate/plan/key/env）、`*.tfvars.example` 全为 `REPLACE_ME`、`check-secrets.sh` findings=0、凭据形态 `git grep` 0 命中 |
 
 复跑方式见各日志首行的命令。两个用例都在 `tests/state-lock/`：`mock-env.sh` 起本地对象存储与
 锁表桩、建桶、拼后端配置文件，`run-lock-conflict.mjs` 负责两个终端的交互。init/validate 与

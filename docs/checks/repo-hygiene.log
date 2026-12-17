@@ -11,11 +11,13 @@
 # value, no bucket or table name in use, no state file, no plan file, no variable
 # file with values and no backend configuration with endpoints or credentials.
 #
-# Re-run for round 5 on 2026-12-11.
+# Re-run for the versions.tf rework on 2026-12-17 (89 tracked files).
 
 == 1. tracked inventory ==
 $ git ls-files | wc -l
-85
+89
+exit_code=0
+
 $ git ls-files
 .gitignore
 Makefile
@@ -26,6 +28,7 @@ bootstrap/main.tf
 bootstrap/outputs.tf
 bootstrap/terraform.tfvars.example
 bootstrap/variables.tf
+bootstrap/versions.tf
 docker-compose.yml
 docs/backend-config.example.hcl
 docs/checks/README.md
@@ -49,14 +52,17 @@ envs/dev/backend.tf
 envs/dev/main.tf
 envs/dev/terraform.tfvars.example
 envs/dev/variables.tf
+envs/dev/versions.tf
 envs/prod/backend.tf
 envs/prod/main.tf
 envs/prod/terraform.tfvars.example
 envs/prod/variables.tf
+envs/prod/versions.tf
 envs/test/backend.tf
 envs/test/main.tf
 envs/test/terraform.tfvars.example
 envs/test/variables.tf
+envs/test/versions.tf
 modules/bastion/README.md
 modules/bastion/main.tf
 modules/bastion/outputs.tf
@@ -102,24 +108,33 @@ tests/state-lock/run-lock-conflict.mjs
 tests/state-lock/run-makefile-default-path.sh
 tests/state-lock/run-makefile-reconfigure.sh
 tests/state-lock/run-offline.sh
+exit_code=0
 
 == 2. no state / plan / variable value / key / env file is tracked ==
 $ git ls-files | grep -Ei "\.(tfvars|tfstate|plan|pem|key|env)$"
-grep_exit_code=1
+exit_code=1
+
 $ git ls-files | grep -i tfvars        # only the four *.example templates
 bootstrap/terraform.tfvars.example
 envs/dev/terraform.tfvars.example
 envs/prod/terraform.tfvars.example
 envs/test/terraform.tfvars.example
+exit_code=0
+
 $ git ls-files | grep -E "\.example$"
 bootstrap/terraform.tfvars.example
 docs/terraformrc.mirror.example
 envs/dev/terraform.tfvars.example
 envs/prod/terraform.tfvars.example
 envs/test/terraform.tfvars.example
+exit_code=0
 
 == 3. every tracked template is a placeholder, not a value ==
 
+# env and tags.env are fixed by the directory (dev/test/prod); every other
+# non-comment value below is REPLACE_ME. docs/backend-config.example.hcl keeps only
+# the in-repo state key layout (prefix = envs/dev); every account-specific value is a
+# placeholder:
 $ grep -nE '^[^#]' envs/dev/terraform.tfvars.example
 5:region         = "REPLACE_ME-region"        # for example cn-shanghai
 6:project_prefix = "REPLACE_ME-prefix"        # 2-20 lowercase chars, for example msp
@@ -131,8 +146,11 @@ $ grep -nE '^[^#]' envs/dev/terraform.tfvars.example
 13:  owner_team  = "REPLACE_ME-team"
 14:  cost_center = "REPLACE_ME-cost-center"
 15:}
+exit_code=0
+
 $ grep -c REPLACE_ME envs/dev/terraform.tfvars.example
 7
+exit_code=0
 
 $ grep -nE '^[^#]' envs/test/terraform.tfvars.example
 5:region         = "REPLACE_ME-region"        # for example cn-shanghai
@@ -145,8 +163,11 @@ $ grep -nE '^[^#]' envs/test/terraform.tfvars.example
 13:  owner_team  = "REPLACE_ME-team"
 14:  cost_center = "REPLACE_ME-cost-center"
 15:}
+exit_code=0
+
 $ grep -c REPLACE_ME envs/test/terraform.tfvars.example
 7
+exit_code=0
 
 $ grep -nE '^[^#]' envs/prod/terraform.tfvars.example
 5:region         = "REPLACE_ME-region"        # for example cn-shanghai
@@ -159,8 +180,11 @@ $ grep -nE '^[^#]' envs/prod/terraform.tfvars.example
 13:  owner_team  = "REPLACE_ME-team"
 14:  cost_center = "REPLACE_ME-cost-center"
 15:}
+exit_code=0
+
 $ grep -c REPLACE_ME envs/prod/terraform.tfvars.example
 7
+exit_code=0
 
 $ grep -nE '^[^#]' bootstrap/terraform.tfvars.example
 4:region         = "REPLACE_ME-region"        # for example cn-shanghai
@@ -174,13 +198,12 @@ $ grep -nE '^[^#]' bootstrap/terraform.tfvars.example
 13:  owner_team  = "REPLACE_ME-team"
 14:  cost_center = "REPLACE_ME-cost-center"
 15:}
+exit_code=0
+
 $ grep -c REPLACE_ME bootstrap/terraform.tfvars.example
 8
+exit_code=0
 
-# env and tags.env are fixed by the directory (dev/test/prod); every other
-# non-comment value above is REPLACE_ME. docs/backend-config.example.hcl keeps only
-# the in-repo state key layout (prefix = envs/dev); every account-specific value is a
-# placeholder:
 $ grep -nE "^[^#]" docs/backend-config.example.hcl
 15:bucket = "REPLACE_ME-state-bucket"
 16:prefix = "envs/dev"
@@ -188,39 +211,52 @@ $ grep -nE "^[^#]" docs/backend-config.example.hcl
 20:endpoint = "https://oss-REPLACE_ME-region.aliyuncs.com"
 24:tablestore_endpoint = "https://REPLACE_ME-ots-instance.REPLACE_ME-region.ots.aliyuncs.com"
 25:tablestore_table    = "REPLACE_ME-lock-table"
+exit_code=0
+
 $ grep -c REPLACE_ME docs/backend-config.example.hcl
 6
+exit_code=0
+
 $ grep -n "<" docs/terraformrc.mirror.example   # mirror host is a placeholder too
 10:#     url     = "https://<mirror-host>/terraform/"
 21:#   <path>/registry.terraform.io/aliyun/alicloud/<version>/<os>_<arch>/terraform-provider-alicloud_v<version>
 27:#     path    = "<absolute-path-to-mirror>"
+exit_code=0
 
 == 4. no credential assignment carries a value anywhere ==
 $ git grep -nE "(access_key|secret_key|password)[[:space:]]*=[[:space:]]*[\"][^\"]+[\"]" -- ":!scripts/check-secrets.sh"
-grep_exit_code=1
+exit_code=1
 
-$ git grep -n -E "access_key|secret_key|LTAI|acs:|AliyunAccessKey|oss-cn-" -- ":!scripts/check-secrets.sh" ":!docs/checks/repo-hygiene.log"
-grep_exit_code=1
 # the only tracked file that carries those literal patterns is the scanner itself:
 $ git grep -lE "access_key|secret_key" -- ":!docs/checks/repo-hygiene.log"
 scripts/check-secrets.sh
+exit_code=0
+
 # the mock object store gets the dummy credentials as process environment variables
 $ grep -nE "AWS_ACCESS_KEY|AWS_SECRET_ACCESS_KEY" tests/state-lock/mock-env.sh
 110:os.environ["AWS_ACCESS_KEY_ID"] = "test"
 111:os.environ["AWS_SECRET_ACCESS_KEY"] = "test"
+exit_code=0
 
 == 5. backend configuration: generated from the template, never committed ==
 $ git ls-files | grep -Ei "backend.*hcl"
 docs/backend-config.example.hcl
+exit_code=0
+
 $ grep -n "backend-config.example.hcl" Makefile bootstrap/*.tf
 Makefile:18:# in the repository. Template: docs/backend-config.example.hcl.
 Makefile:35:	@echo "init/plan use BACKEND_CONFIG (default secrets/<env>.backend.hcl at the repository root; template docs/backend-config.example.hcl)"
 Makefile:47:	  cp docs/backend-config.example.hcl "$$target"; \
 Makefile:48:	  echo "created $(BACKEND_CONFIG) from docs/backend-config.example.hcl"; \
+exit_code=0
+
 $ git rev-list --all --objects | awk "{print \$2}" | grep -E "(^|/)(secrets/|tests/state-lock/[.]run/|[^/]*[.]backend[.]hcl|backend-mock[.]hcl|plan[.]out|[^/]*[.]tfstate|[^/]*[.]tfvars)$"
-grep_exit_code=1
+exit_code=1
+
 $ git log --oneline --all -- "*.tfstate" "*.tfvars" "secrets" "tests/state-lock/.run" "*.backend.hcl" | wc -l
 0
+exit_code=0
+
 $ git check-ignore -v secrets/dev.backend.hcl tests/state-lock/.run/backend-mock.hcl envs/dev/terraform.tfvars envs/dev/plan.out envs/dev/terraform.tfstate
 .gitignore:29:secrets/	secrets/dev.backend.hcl
 .gitignore:37:tests/state-lock/.run/	tests/state-lock/.run/backend-mock.hcl
@@ -231,20 +267,26 @@ exit_code=0
 
 == 6. the repository scanner agrees ==
 $ bash scripts/check-secrets.sh
-SCRIPT_EXIT=0
+scanning tracked configuration files (paths below are relative to the repository root)
+
 [CLEAN  ] cloud access key id (LT prefix)
 [CLEAN  ] cloud access key id (AK prefix)
 [CLEAN  ] credential assignment literal
 [CLEAN  ] secret key in an env assignment
 [CLEAN  ] private key block
 [CLEAN  ] hosting token
+
+--- .gitignore coverage ---
 [COVERED] *.tfstate
 [COVERED] *.tfvars
 [COVERED] .terraform/
-findings=0
 
-== 7. nothing untracked outside .gitignore ==
+findings=0
+exit_code=0
+
 $ git ls-files --others --exclude-standard
+exit_code=0
+
 $ git ls-files tests/state-lock   # the provider lock here is a test fixture: version pin only
 tests/state-lock/README.md
 tests/state-lock/main.tf

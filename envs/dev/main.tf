@@ -1,14 +1,3 @@
-terraform {
-  required_version = ">= 1.6.0, < 2.0.0"
-
-  required_providers {
-    alicloud = {
-      source  = "aliyun/alicloud"
-      version = "1.291.0"
-    }
-  }
-}
-
 locals {
   name_prefix = "${var.project_prefix}-${var.env}"
 
